@@ -18,6 +18,17 @@
 - [x] **Glob** - Find files by pattern
 - [x] **Grep** - Search file contents with regex
 - [x] **Bash** - Execute shell commands with timeout
+- [x] **Task** - Spawn sub-agents for complex tasks
+  - Delegate specialized work to focused sub-agents
+  - Each sub-agent has its own system prompt optimized for the task
+  - Support for different models per sub-agent (haiku for simple, opus for complex)
+  - Agent types: Explore (fast codebase search), Plan (architecture), Bash (commands), general-purpose
+  - Resume agents with `resume` parameter
+- [x] **TodoWrite** - Track task progress
+  - Task states: pending, in_progress, completed
+  - `content` and `activeForm` fields for task descriptions
+  - Visual progress display with TodoList component
+  - Global state with subscription for reactive UI updates
 
 ### CLI
 - [x] Interactive chat mode
@@ -73,17 +84,6 @@
 - [ ] **WebFetch** - Fetch and process web pages with AI summarization
 - [ ] **WebSearch** - Search the web with up-to-date information
 - [ ] **NotebookEdit** - Edit Jupyter notebooks (.ipynb) cell by cell
-- [ ] **Task** - Spawn sub-agents for complex tasks
-  - Delegate specialized work to focused sub-agents
-  - Each sub-agent has its own system prompt optimized for the task
-  - Support for different models per sub-agent (haiku for simple, opus for complex)
-  - Agent types: Explore (fast codebase search), Plan (architecture), Bash (commands), general-purpose
-  - Run agents in background with `run_in_background` parameter
-  - Resume agents with `resume` parameter
-- [ ] **TodoWrite** - Track task progress
-  - Task states: pending, in_progress, completed
-  - `content` and `activeForm` fields for task descriptions
-  - Visual progress display during execution
 - [ ] **AskUserQuestion** - Interactive question dialogs
   - Multi-select support
   - 2-4 options per question

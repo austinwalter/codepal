@@ -12,6 +12,7 @@ import { ToolUse } from "./ToolUse.tsx";
 import { ToolResult } from "./ToolResult.tsx";
 import { StatusBar } from "./StatusBar.tsx";
 import { Help } from "./Help.tsx";
+import { TodoList } from "./TodoList.tsx";
 import { useAgent } from "../hooks/useAgent.ts";
 import { useStreaming } from "../hooks/useStreaming.ts";
 import type { Settings } from "../config/settings.ts";
@@ -266,6 +267,9 @@ export function App({ settings, theme, initialPrompt, printMode, initialContext,
   return (
     <Box flexDirection="column">
       <Welcome theme={theme} cwd={process.cwd()} />
+
+      {/* Todo list */}
+      <TodoList theme={theme} />
 
       {/* Message history */}
       {messages.map((msg, i) => {

@@ -123,6 +123,8 @@ export async function createDefaultRegistry(
     { GlobTool },
     { GrepTool },
     { BashTool },
+    { TaskTool },
+    { TodoWriteTool },
   ] = await Promise.all([
     import("./read.ts"),
     import("./write.ts"),
@@ -130,6 +132,8 @@ export async function createDefaultRegistry(
     import("./glob.ts"),
     import("./grep.ts"),
     import("./bash.ts"),
+    import("./task.ts"),
+    import("./todo-write.ts"),
   ]);
 
   const allTools: Record<string, BaseTool> = {
@@ -139,6 +143,8 @@ export async function createDefaultRegistry(
     Glob: new GlobTool(),
     Grep: new GrepTool(),
     Bash: new BashTool({ timeoutMs: bashTimeoutMs }),
+    Task: new TaskTool(),
+    TodoWrite: new TodoWriteTool(),
   };
 
   for (const [name, tool] of Object.entries(allTools)) {

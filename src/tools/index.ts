@@ -10,3 +10,5 @@ export { EditTool } from "./edit.ts";
 export { GlobTool } from "./glob.ts";
 export { GrepTool } from "./grep.ts";
 export { BashTool } from "./bash.ts";
+export { TaskTool, SUB_AGENT_TYPES, type SubAgentType } from "./task.ts";
+export { TodoWriteTool, todoState, type TodoItem, type TodoStatus } from "./todo-write.ts";
