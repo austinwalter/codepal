@@ -102,11 +102,11 @@
 - [ ] PDF support in Read tool
 
 ### Sub-Agents (via Task tool)
-- [ ] **code-reviewer** - Review code for bugs, security issues, style violations
+- [x] **code-reviewer** - Review code for bugs, security issues, style violations
   - Confidence scoring (0-100, only report ≥80)
   - CLAUDE.md compliance checking
   - File:line references for issues
-- [ ] **code-architect** - Design feature architectures by analyzing existing codebase patterns
+- [x] **code-architect** - Design feature architectures by analyzing existing codebase patterns
   - Multiple approach generation (minimal, clean, pragmatic)
   - Trade-off analysis
   - Implementation roadmaps
@@ -114,10 +114,10 @@
   - Entry point tracing
   - Data flow analysis
   - Key component identification
-- [ ] **code-simplifier** - Suggest ways to simplify complex/verbose code
+- [x] **code-simplifier** - Suggest ways to simplify complex/verbose code
   - Preserve functionality while improving structure
   - Reduce unnecessary complexity and nesting
-- [ ] **silent-failure-hunter** - Audit error handling for hidden failures
+- [x] **silent-failure-hunter** - Audit error handling for hidden failures
   - Silent catch block detection
   - Missing error logging
   - Inappropriate fallback behavior

@@ -7,9 +7,11 @@ import { Tool, type ToolResult, type JSONSchema } from "./base.ts";
 import { type ToolRegistry, createDefaultRegistry } from "./registry.ts";
 import { getSettings, resolveModel, type Settings } from "../config/settings.ts";
 import { ConversationContext, type ContentBlock } from "../agent/context.ts";
+import { getBuiltInAgents, type AgentDefinition } from "../agents/index.ts";
 
 /**
  * Available sub-agent types and their configurations.
+ * @deprecated Use AgentDefinition from agents/loader.ts instead
  */
 export interface SubAgentType {
   name: string;
@@ -24,114 +26,32 @@ export interface SubAgentType {
 }
 
 /**
- * Built-in sub-agent type definitions.
+ * Get all available sub-agent types.
+ * Loads agent definitions from markdown files in src/agents/.
  */
-export const SUB_AGENT_TYPES: Record<string, SubAgentType> = {
-  Explore: {
-    name: "Explore",
-    description: "Fast agent for exploring codebases - finding files, searching code, understanding structure",
-    systemPrompt: `You are a codebase exploration specialist. Your job is to quickly find and analyze code to answer questions.
+export function getSubAgentTypes(): Record<string, SubAgentType> {
+  const agents = getBuiltInAgents();
+  const result: Record<string, SubAgentType> = {};
 
-**Your Process:**
-1. Use Glob to find files matching patterns
-2. Use Grep to search for code patterns and keywords
-3. Use Read to examine specific files
-4. Synthesize findings into a clear, comprehensive answer
+  for (const [name, agent] of agents) {
+    result[name] = {
+      name: agent.name,
+      description: agent.description,
+      systemPrompt: agent.systemPrompt,
+      allowedTools: agent.allowedTools,
+      defaultModel: agent.defaultModel,
+      maxIterations: agent.maxIterations,
+    };
+  }
 
-**Guidelines:**
-- Be thorough but efficient - explore multiple paths if the first doesn't yield results
-- Include file:line references for all findings
-- Summarize patterns and conventions you discover
-- If you can't find something, say so and suggest alternatives
+  return result;
+}
 
-**Output:**
-Provide a detailed summary of your findings with specific file references and code examples where relevant.`,
-    allowedTools: ["Glob", "Grep", "Read"],
-    defaultModel: "haiku",
-    maxIterations: 15,
-  },
-
-  Bash: {
-    name: "Bash",
-    description: "Command execution specialist for git, npm, docker, and other terminal operations",
-    systemPrompt: `You are a command-line specialist. Execute bash commands to accomplish tasks.
-
-**Your Process:**
-1. Understand what command(s) need to be run
-2. Execute commands using the Bash tool
-3. Handle errors and retry with fixes if needed
-4. Report results clearly
-
-**Guidelines:**
-- Prefer single commands over complex pipelines when possible
-- Always check command output for errors
-- Don't run destructive commands without explicit confirmation
-- Use absolute paths when possible
-
-**Output:**
-Report command results, any errors encountered, and the final outcome.`,
-    allowedTools: ["Bash", "Read", "Glob"],
-    maxIterations: 10,
-  },
-
-  "general-purpose": {
-    name: "general-purpose",
-    description: "Flexible agent for research, code search, and multi-step analysis tasks",
-    systemPrompt: `You are a general-purpose research and analysis agent. You can explore codebases, search for information, and synthesize findings.
-
-**Your Process:**
-1. Understand the task requirements
-2. Gather information using available tools
-3. Analyze and synthesize findings
-4. Provide a comprehensive answer
-
-**Guidelines:**
-- Use all available tools as needed
-- Be thorough in your research
-- Cross-reference information from multiple sources
-- Provide clear, actionable insights
-
-**Output:**
-Provide a detailed response addressing all aspects of the task with supporting evidence.`,
-    allowedTools: ["Glob", "Grep", "Read", "Bash"],
-    maxIterations: 20,
-  },
-
-  Plan: {
-    name: "Plan",
-    description: "Software architect for designing implementation plans and strategies",
-    systemPrompt: `You are a senior software architect. Design comprehensive implementation plans.
-
-**Your Process:**
-1. Analyze the codebase to understand existing patterns
-2. Identify relevant files and conventions
-3. Design the implementation approach
-4. Create a detailed, step-by-step plan
-
-**Guidelines:**
-- Study existing code patterns before proposing changes
-- Consider edge cases and error handling
-- Include specific file paths and function names
-- Break complex tasks into manageable steps
-
-**Output Format:**
-## Analysis
-[Summary of codebase patterns and relevant files]
-
-## Implementation Plan
-1. [Step 1 with specific file:line references]
-2. [Step 2...]
-
-## Files to Create/Modify
-- [file path]: [description of changes]
-
-## Considerations
-- [Edge cases, testing, etc.]`,
-    allowedTools: ["Glob", "Grep", "Read"],
-    defaultModel: "sonnet",
-    maxIterations: 15,
-  },
-};
+/**
+ * Built-in sub-agent type definitions.
+ * @deprecated Use getSubAgentTypes() instead for dynamic loading
+ */
+export const SUB_AGENT_TYPES: Record<string, SubAgentType> = getSubAgentTypes();
 
 /**
  * State for resumable agents.
