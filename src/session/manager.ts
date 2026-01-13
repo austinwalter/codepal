@@ -14,13 +14,15 @@ import { join } from "node:path";
 import { homedir } from "node:os";
 import { ConversationContext, type UsageStats } from "../agent/context.ts";
 
-const SESSIONS_DIR = join(
-  homedir(),
-  ".local",
-  "share",
-  "codepal",
-  "sessions"
-);
+function getSessionsDir(): string {
+  return join(
+    process.env.HOME ?? homedir(),
+    ".local",
+    "share",
+    "codepal",
+    "sessions"
+  );
+}
 
 export interface SessionMetadata {
   id: string;
@@ -48,7 +50,7 @@ export interface SavedSession {
  * Ensure sessions directory exists.
  */
 function ensureSessionsDir(): void {
-  mkdirSync(SESSIONS_DIR, { recursive: true });
+  mkdirSync(getSessionsDir(), { recursive: true });
 }
 
 /**
@@ -81,7 +83,7 @@ export function saveSession(
   ensureSessionsDir();
 
   const sessionId = options.sessionId ?? generateSessionId();
-  const sessionPath = join(SESSIONS_DIR, `${sessionId}.json`);
+  const sessionPath = join(getSessionsDir(), `${sessionId}.json`);
 
   const session: SavedSession = {
     id: sessionId,
@@ -108,7 +110,7 @@ export function loadSession(sessionId: string): {
   context: ConversationContext;
   metadata: SessionMetadata;
 } {
-  const sessionPath = join(SESSIONS_DIR, `${sessionId}.json`);
+  const sessionPath = join(getSessionsDir(), `${sessionId}.json`);
 
   if (!existsSync(sessionPath)) {
     throw new Error(`Session not found: ${sessionId}`);
@@ -147,12 +149,13 @@ export function listSessions(): SessionMetadata[] {
   ensureSessionsDir();
 
   const sessions: SessionMetadata[] = [];
-  const files = readdirSync(SESSIONS_DIR).filter((f) => f.endsWith(".json"));
+  const sessionsDir = getSessionsDir();
+  const files = readdirSync(sessionsDir).filter((f) => f.endsWith(".json"));
 
   for (const file of files) {
     try {
       const data: SavedSession = JSON.parse(
-        readFileSync(join(SESSIONS_DIR, file), "utf-8")
+        readFileSync(join(sessionsDir, file), "utf-8")
       );
       sessions.push({
         id: data.id,
@@ -166,15 +169,15 @@ export function listSessions(): SessionMetadata[] {
     }
   }
 
-  // Sort by creation date, newest first
-  return sessions.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  // Sort by session ID (which encodes date/time), newest first
+  return sessions.sort((a, b) => b.id.localeCompare(a.id));
 }
 
 /**
  * Delete a session.
  */
 export function deleteSession(sessionId: string): boolean {
-  const sessionPath = join(SESSIONS_DIR, `${sessionId}.json`);
+  const sessionPath = join(getSessionsDir(), `${sessionId}.json`);
   try {
     unlinkSync(sessionPath);
     return true;

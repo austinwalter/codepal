@@ -14,7 +14,8 @@ import { render } from "ink";
 import { App } from "./components/App.tsx";
 import { getSettings, resolveModel, saveConfig, getApiKey } from "./config/settings.ts";
 import { getTheme } from "./config/themes.ts";
-import { getLatestSessionId } from "./session/manager.ts";
+import { getLatestSessionId, loadSession } from "./session/manager.ts";
+import type { ConversationContext } from "./agent/context.ts";
 
 // Parse command line arguments
 function parseArgs() {
@@ -257,13 +258,23 @@ async function main() {
   }
 
   // Handle session resume
-  if (options.continue) {
-    const sessionId = getLatestSessionId();
+  let initialContext: ConversationContext | undefined;
+  let resumedSessionName: string | undefined;
+
+  if (options.continue || options.resume) {
+    const sessionId = options.resume as string || getLatestSessionId();
     if (sessionId) {
-      console.log(`Resuming session: ${sessionId}`);
-      // Would load and continue session
-    } else {
+      try {
+        const { context, metadata } = loadSession(sessionId);
+        initialContext = context;
+        resumedSessionName = metadata.name;
+      } catch (err) {
+        console.error(`Failed to load session: ${err}`);
+        process.exit(1);
+      }
+    } else if (options.continue) {
       console.log("No recent session to continue");
+      process.exit(1);
     }
   }
 
@@ -274,6 +285,8 @@ async function main() {
       theme={theme}
       initialPrompt={initialPrompt || undefined}
       printMode={options.print as boolean}
+      initialContext={initialContext}
+      resumedSessionName={resumedSessionName}
     />
   );
 }

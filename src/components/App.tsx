@@ -18,12 +18,16 @@ import type { Settings } from "../config/settings.ts";
 import type { Theme } from "../config/themes.ts";
 import type { AgentEvent } from "../agent/events.ts";
 import { saveSession, listSessions, loadSession } from "../session/manager.ts";
+import { exportToMarkdown, exportToJson } from "../session/export.ts";
+import type { ConversationContext } from "../agent/context.ts";
 
 interface AppProps {
   settings: Settings;
   theme: Theme;
   initialPrompt?: string;
   printMode?: boolean;
+  initialContext?: ConversationContext;
+  resumedSessionName?: string;
 }
 
 interface MessageDisplay {
@@ -36,15 +40,22 @@ interface MessageDisplay {
   metadata?: Record<string, unknown>;
 }
 
-export function App({ settings, theme, initialPrompt, printMode }: AppProps) {
+export function App({ settings, theme, initialPrompt, printMode, initialContext, resumedSessionName }: AppProps) {
   const { exit } = useApp();
   const [showHelp, setShowHelp] = useState(false);
   const [messages, setMessages] = useState<MessageDisplay[]>([]);
 
-  const { context, isRunning, events, sendMessage, reset, cancel } =
-    useAgent(settings);
+  const { context, isRunning, events, sendMessage, reset, cancel, loadContext } =
+    useAgent(settings, { initialContext });
   const { currentText, isThinking, isStreaming, lastUsage } =
     useStreaming(events);
+
+  // Show resumed session message
+  useEffect(() => {
+    if (resumedSessionName) {
+      setMessages([{ type: "assistant", content: `Resumed session: ${resumedSessionName}` }]);
+    }
+  }, [resumedSessionName]);
 
   // Process events into message displays
   useEffect(() => {
@@ -166,10 +177,20 @@ export function App({ settings, theme, initialPrompt, printMode }: AppProps) {
       if (sessionId) {
         try {
           const { context: loadedContext, metadata } = loadSession(sessionId);
-          // Would need to reinitialize agent with loaded context
-          setMessages((prev) => [
-            ...prev,
-            { type: "assistant", content: `Loaded session: ${metadata.name}` },
+          loadContext(loadedContext);
+          // Rebuild message display from loaded context
+          const loadedMessages: MessageDisplay[] = [];
+          for (const msg of loadedContext.messages) {
+            if (typeof msg.content === "string") {
+              loadedMessages.push({
+                type: msg.role === "user" ? "user" : "assistant",
+                content: msg.content,
+              });
+            }
+          }
+          setMessages([
+            ...loadedMessages,
+            { type: "assistant", content: `Loaded session: ${metadata.name} (${metadata.messageCount} messages)` },
           ]);
         } catch (err) {
           setMessages((prev) => [
@@ -177,6 +198,47 @@ export function App({ settings, theme, initialPrompt, printMode }: AppProps) {
             { type: "assistant", content: `Error loading session: ${err}` },
           ]);
         }
+      } else {
+        setMessages((prev) => [
+          ...prev,
+          { type: "assistant", content: "Usage: /load <session_id>" },
+        ]);
+      }
+      return;
+    }
+
+    if (value.trim().startsWith("/export")) {
+      if (!context) {
+        setMessages((prev) => [
+          ...prev,
+          { type: "assistant", content: "No conversation to export" },
+        ]);
+        return;
+      }
+      const parts = value.trim().split(/\s+/);
+      const format = parts[1]?.toLowerCase() || "markdown";
+
+      try {
+        if (format === "json") {
+          const content = exportToJson(context);
+          const preview = content.slice(0, 500) + (content.length > 500 ? "..." : "");
+          setMessages((prev) => [
+            ...prev,
+            { type: "assistant", content: `Exported as JSON:\n\`\`\`json\n${preview}\n\`\`\`` },
+          ]);
+        } else {
+          const content = exportToMarkdown(context);
+          const preview = content.slice(0, 500) + (content.length > 500 ? "..." : "");
+          setMessages((prev) => [
+            ...prev,
+            { type: "assistant", content: `Exported as Markdown:\n${preview}` },
+          ]);
+        }
+      } catch (err) {
+        setMessages((prev) => [
+          ...prev,
+          { type: "assistant", content: `Export error: ${err}` },
+        ]);
       }
       return;
     }

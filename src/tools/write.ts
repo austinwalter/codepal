@@ -3,7 +3,7 @@
  */
 
 import { Tool, type ToolResult, type JSONSchema } from "./base.ts";
-import { mkdir } from "node:fs/promises";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
 export class WriteTool extends Tool {
@@ -35,19 +35,19 @@ export class WriteTool extends Tool {
     try {
       // Create parent directories if needed
       const dir = dirname(filePath);
-      await mkdir(dir, { recursive: true });
+      mkdirSync(dir, { recursive: true });
 
       // Write the file
-      await Bun.write(filePath, content);
+      writeFileSync(filePath, content);
 
       const bytes = Buffer.byteLength(content, "utf8");
       return this.success(`Successfully wrote ${bytes} bytes to ${filePath}`);
     } catch (err) {
       if (err instanceof Error) {
-        if (err.message.includes("Permission denied")) {
+        if (err.message.includes("EACCES") || err.message.includes("Permission denied")) {
           return this.error(`Permission denied: ${filePath}`);
         }
-        if (err.message.includes("Is a directory")) {
+        if (err.message.includes("EISDIR") || err.message.includes("Is a directory")) {
           return this.error(`Path is a directory: ${filePath}`);
         }
       }

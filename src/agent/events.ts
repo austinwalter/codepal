@@ -58,8 +58,11 @@ export interface UsageEvent {
 
 export interface SummarizingEvent {
   type: "summarizing";
-  status: "start" | "done";
-  summarized?: boolean;
+}
+
+export interface SummarizedEvent {
+  type: "summarized";
+  tokensReduced?: number;
 }
 
 export interface ErrorEvent {
@@ -85,5 +88,6 @@ export type AgentEvent =
   | ToolResultEvent
   | UsageEvent
   | SummarizingEvent
+  | SummarizedEvent
   | ErrorEvent
   | DoneEvent;

@@ -3,6 +3,7 @@
  */
 
 import { Tool, type ToolResult, type JSONSchema } from "./base.ts";
+import { existsSync, readFileSync, statSync } from "node:fs";
 
 export class ReadTool extends Tool {
   readonly name = "Read";
@@ -37,15 +38,19 @@ export class ReadTool extends Tool {
     const offset = (input.offset as number) ?? 1;
     const limit = (input.limit as number) ?? 2000;
 
-    const file = Bun.file(filePath);
-
     // Check if file exists
-    if (!(await file.exists())) {
+    if (!existsSync(filePath)) {
       return this.error(`File not found: ${filePath}`);
     }
 
     try {
-      const content = await file.text();
+      // Check if it's a directory
+      const stats = statSync(filePath);
+      if (stats.isDirectory()) {
+        return this.error(`Not a file: ${filePath}`);
+      }
+
+      const content = readFileSync(filePath, "utf-8");
       const lines = content.split("\n");
 
       // Apply offset and limit (offset is 1-indexed)
@@ -66,16 +71,16 @@ export class ReadTool extends Tool {
           lineContent = lineContent.slice(0, maxLineLength) + "...";
         }
         // Right-align line number in 6-char field, then tab
-        return `${lineNum.toString().padStart(6)}\t${lineContent}`;
+        return `${lineNum}\t${lineContent}`;
       });
 
       return this.success(formatted.join("\n"));
     } catch (err) {
       if (err instanceof Error) {
-        if (err.message.includes("Permission denied")) {
+        if (err.message.includes("EACCES") || err.message.includes("Permission denied")) {
           return this.error(`Permission denied: ${filePath}`);
         }
-        if (err.message.includes("Is a directory")) {
+        if (err.message.includes("EISDIR") || err.message.includes("Is a directory")) {
           return this.error(`Not a file: ${filePath}`);
         }
       }

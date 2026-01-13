@@ -138,7 +138,7 @@ export async function createDefaultRegistry(
     Edit: new EditTool(),
     Glob: new GlobTool(),
     Grep: new GrepTool(),
-    Bash: new BashTool(bashTimeoutMs),
+    Bash: new BashTool({ timeoutMs: bashTimeoutMs }),
   };
 
   for (const [name, tool] of Object.entries(allTools)) {

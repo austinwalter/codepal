@@ -3,6 +3,7 @@
  */
 
 import { Tool, type ToolResult, type JSONSchema } from "./base.ts";
+import { spawn } from "node:child_process";
 
 export class BashTool extends Tool {
   readonly name = "Bash";
@@ -30,9 +31,9 @@ export class BashTool extends Tool {
 
   private defaultTimeoutMs: number;
 
-  constructor(defaultTimeoutMs: number = 120000) {
+  constructor(options: { timeoutMs?: number } = {}) {
     super();
-    this.defaultTimeoutMs = defaultTimeoutMs;
+    this.defaultTimeoutMs = options.timeoutMs ?? 120000;
   }
 
   async execute(input: Record<string, unknown>): Promise<ToolResult> {
@@ -46,62 +47,73 @@ export class BashTool extends Tool {
       maxTimeout
     );
 
-    try {
-      // Use Bun's shell API
-      const proc = Bun.spawn(["bash", "-c", command], {
-        cwd: process.cwd(),
-        stdout: "pipe",
-        stderr: "pipe",
-      });
+    return new Promise<ToolResult>((resolve) => {
+      try {
+        const proc = spawn("bash", ["-c", command], {
+          cwd: process.cwd(),
+        });
 
-      // Set up timeout
-      const timeoutPromise = new Promise<"timeout">((resolve) => {
-        setTimeout(() => resolve("timeout"), timeoutMs);
-      });
+        let stdout = "";
+        let stderr = "";
+        let timedOut = false;
 
-      // Wait for process or timeout
-      const result = await Promise.race([proc.exited, timeoutPromise]);
+        // Set up timeout
+        const timer = setTimeout(() => {
+          timedOut = true;
+          proc.kill();
+          resolve(
+            this.error(`Command timed out after ${(timeoutMs / 1000).toFixed(1)}s`)
+          );
+        }, timeoutMs);
 
-      if (result === "timeout") {
-        proc.kill();
-        return this.error(
-          `Command timed out after ${(timeoutMs / 1000).toFixed(1)}s`
-        );
+        proc.stdout?.on("data", (data) => {
+          stdout += data.toString();
+        });
+
+        proc.stderr?.on("data", (data) => {
+          stderr += data.toString();
+        });
+
+        proc.on("close", (exitCode) => {
+          clearTimeout(timer);
+          if (timedOut) return;
+
+          // Build output
+          const parts: string[] = [];
+          if (stdout) {
+            parts.push(stdout);
+          }
+          if (stderr.trim()) {
+            parts.push(`STDERR:\n${stderr}`);
+          }
+
+          let output = parts.length > 0 ? parts.join("\n") : "(no output)";
+
+          // Truncate large outputs
+          const maxLength = 30000;
+          if (output.length > maxLength) {
+            output = output.slice(0, maxLength) + "\n\n... (output truncated)";
+          }
+
+          // Check exit code
+          if (exitCode !== 0) {
+            resolve({
+              content: `Exit code ${exitCode}\n${output}`,
+              isError: true,
+              metadata: { exitCode },
+            });
+          } else {
+            resolve(this.success(output, { exitCode: exitCode ?? 0 }));
+          }
+        });
+
+        proc.on("error", (err) => {
+          clearTimeout(timer);
+          resolve(this.error(`Executing command: ${err.message}`));
+        });
+      } catch (err) {
+        resolve(this.error(`Executing command: ${err}`));
       }
-
-      // Read output
-      const stdout = await new Response(proc.stdout).text();
-      const stderr = await new Response(proc.stderr).text();
-
-      // Build output
-      const parts: string[] = [];
-      if (stdout) {
-        parts.push(stdout);
-      }
-      if (stderr.trim()) {
-        parts.push(`STDERR:\n${stderr}`);
-      }
-
-      let output = parts.length > 0 ? parts.join("\n") : "(no output)";
-
-      // Truncate large outputs
-      const maxLength = 30000;
-      if (output.length > maxLength) {
-        output = output.slice(0, maxLength) + "\n\n... (output truncated)";
-      }
-
-      // Check exit code
-      const exitCode = proc.exitCode;
-      if (exitCode !== 0) {
-        return {
-          content: `Exit code ${exitCode}\n${output}`,
-          isError: true,
-        };
-      }
-
-      return this.success(output);
-    } catch (err) {
-      return this.error(`Executing command: ${err}`);
-    }
+    });
   }
 }

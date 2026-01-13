@@ -8,6 +8,7 @@ import { ConversationContext, type ContentBlock } from "./context.ts";
 import type { ToolRegistry } from "../tools/registry.ts";
 import type { Settings } from "../config/settings.ts";
 import { buildSystemPrompt } from "./prompts.ts";
+import { summarizeContext, shouldSummarize } from "../summarizer/index.ts";
 
 export interface AgentLoopOptions {
   systemPrompt?: string;
@@ -234,6 +235,25 @@ export class AgentLoop {
 
         // Add tool results to context
         this.context.addToolResults(toolResults);
+
+        // Check if we should summarize
+        if (
+          this.settings.autoSummarize &&
+          shouldSummarize(this.context, this.settings.summarizeThreshold)
+        ) {
+          yield { type: "summarizing" };
+          const result = await summarizeContext(this.context, {
+            apiKey: this.settings.anthropicApiKey,
+            threshold: this.settings.summarizeThreshold,
+            keepRecent: this.settings.summarizeKeepRecent,
+          });
+          if (result.summarized) {
+            yield {
+              type: "summarized",
+              tokensReduced: result.tokensReduced,
+            };
+          }
+        }
       } catch (error) {
         yield { type: "thinking", status: "stop" };
         yield { type: "error", message: `API error: ${error}` };

@@ -3,6 +3,7 @@
  */
 
 import { Tool, type ToolResult, type JSONSchema } from "./base.ts";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { createTwoFilesPatch } from "diff";
 
 export class EditTool extends Tool {
@@ -37,15 +38,13 @@ export class EditTool extends Tool {
     const oldString = input.old_string as string;
     const newString = input.new_string as string;
 
-    const file = Bun.file(filePath);
-
     // Check if file exists
-    if (!(await file.exists())) {
+    if (!existsSync(filePath)) {
       return this.error(`File not found: ${filePath}`);
     }
 
     try {
-      const content = await file.text();
+      const content = readFileSync(filePath, "utf-8");
 
       // Check if old_string exists
       if (!content.includes(oldString)) {
@@ -66,7 +65,7 @@ export class EditTool extends Tool {
       const newContent = content.replace(oldString, newString);
 
       // Write the file
-      await Bun.write(filePath, newContent);
+      writeFileSync(filePath, newContent);
 
       // Generate unified diff
       const fileName = filePath.split("/").pop() ?? filePath;
@@ -85,7 +84,7 @@ export class EditTool extends Tool {
       });
     } catch (err) {
       if (err instanceof Error) {
-        if (err.message.includes("Permission denied")) {
+        if (err.message.includes("EACCES") || err.message.includes("Permission denied")) {
           return this.error(`Permission denied: ${filePath}`);
         }
       }

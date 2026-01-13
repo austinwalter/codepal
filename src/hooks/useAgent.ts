@@ -7,7 +7,11 @@ import type { AgentEvent } from "../agent/events.ts";
 import type { Settings } from "../config/settings.ts";
 import { AgentLoop } from "../agent/loop.ts";
 import { createDefaultRegistry } from "../tools/registry.ts";
-import type { ConversationContext } from "../agent/context.ts";
+import { ConversationContext } from "../agent/context.ts";
+
+interface UseAgentOptions {
+  initialContext?: ConversationContext;
+}
 
 interface UseAgentReturn {
   context: ConversationContext | null;
@@ -16,9 +20,10 @@ interface UseAgentReturn {
   sendMessage: (message: string) => Promise<void>;
   reset: () => void;
   cancel: () => void;
+  loadContext: (context: ConversationContext) => void;
 }
 
-export function useAgent(settings: Settings): UseAgentReturn {
+export function useAgent(settings: Settings, options?: UseAgentOptions): UseAgentReturn {
   const [isRunning, setIsRunning] = useState(false);
   const [events, setEvents] = useState<AgentEvent[]>([]);
   const cancelRef = useRef(false);
@@ -32,6 +37,12 @@ export function useAgent(settings: Settings): UseAgentReturn {
         bashTimeoutMs: settings.bashTimeoutMs,
       });
       agentRef.current = new AgentLoop(registry, settings);
+
+      // Load initial context if provided
+      if (options?.initialContext && agentRef.current) {
+        agentRef.current.context = options.initialContext;
+      }
+
       setInitialized(true);
     })();
   }, []);
@@ -61,6 +72,13 @@ export function useAgent(settings: Settings): UseAgentReturn {
     cancelRef.current = true;
   }, []);
 
+  const loadContext = useCallback((newContext: ConversationContext) => {
+    if (agentRef.current) {
+      agentRef.current.context = newContext;
+      setEvents([]);
+    }
+  }, []);
+
   return {
     context: agentRef.current?.context ?? null,
     isRunning,
@@ -68,5 +86,6 @@ export function useAgent(settings: Settings): UseAgentReturn {
     sendMessage,
     reset,
     cancel,
+    loadContext,
   };
 }

@@ -6,8 +6,13 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { homedir } from "node:os";
 
-const CONFIG_DIR = join(homedir(), ".codepal");
-const CONFIG_FILE = join(CONFIG_DIR, "config.json");
+function getConfigDir(): string {
+  return join(process.env.HOME ?? homedir(), ".codepal");
+}
+
+function getConfigFile(): string {
+  return join(getConfigDir(), "config.json");
+}
 
 export interface Settings {
   /** Anthropic API key */
@@ -57,8 +62,9 @@ export interface Settings {
  */
 export function loadConfig(): Record<string, unknown> {
   try {
-    if (existsSync(CONFIG_FILE)) {
-      return JSON.parse(readFileSync(CONFIG_FILE, "utf-8"));
+    const configFile = getConfigFile();
+    if (existsSync(configFile)) {
+      return JSON.parse(readFileSync(configFile, "utf-8"));
     }
   } catch {
     // Ignore parse errors
@@ -70,8 +76,10 @@ export function loadConfig(): Record<string, unknown> {
  * Save configuration to file.
  */
 export function saveConfig(config: Record<string, unknown>): void {
-  mkdirSync(CONFIG_DIR, { recursive: true });
-  writeFileSync(CONFIG_FILE, JSON.stringify(config, null, 2) + "\n");
+  const configDir = getConfigDir();
+  const configFile = getConfigFile();
+  mkdirSync(configDir, { recursive: true });
+  writeFileSync(configFile, JSON.stringify(config, null, 2) + "\n");
 }
 
 /**
