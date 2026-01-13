@@ -33,6 +33,11 @@
 - [x] Tool use display with parameters
 - [x] Tool result summaries
 - [x] Input options help (`?`)
+- [x] Syntax highlighting for code blocks
+- [x] Progress bars for long operations (Bash commands)
+- [x] File diffs display (Edit tool)
+- [x] Tree view for file listings (Glob tool)
+- [x] Color themes (`--theme`, `CLAUDE_AGENT_THEME`)
 
 ### Commands
 - [x] `/reset` - Clear conversation
@@ -87,11 +92,7 @@
 - [ ] Keyboard shortcuts (ctrl+c handling improvements)
 
 ### UI
-- [ ] Syntax highlighting for code blocks
-- [ ] Progress bars for long operations
-- [ ] File diffs display
-- [ ] Tree view for file listings
-- [ ] Color themes
+- [ ] Collapsible output sections
 
 ### Advanced
 - [ ] MCP (Model Context Protocol) server support

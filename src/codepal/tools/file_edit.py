@@ -1,5 +1,6 @@
 """Edit tool for modifying files using search and replace."""
 
+import difflib
 from pathlib import Path
 from typing import Any
 
@@ -99,7 +100,25 @@ class EditTool(BaseTool):
             new_content = content.replace(old_string, new_string, 1)
             path.write_text(new_content, encoding="utf-8")
 
-            return ToolResult(content=f"Successfully edited {file_path}")
+            # Generate unified diff
+            diff_lines = list(
+                difflib.unified_diff(
+                    content.splitlines(keepends=True),
+                    new_content.splitlines(keepends=True),
+                    fromfile=f"a/{path.name}",
+                    tofile=f"b/{path.name}",
+                    lineterm="",
+                )
+            )
+            diff_text = "".join(diff_lines)
+
+            return ToolResult(
+                content=f"Successfully edited {file_path}",
+                metadata={
+                    "diff": diff_text,
+                    "file_path": file_path,
+                },
+            )
 
         except UnicodeDecodeError:
             return ToolResult(

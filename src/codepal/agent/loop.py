@@ -146,6 +146,7 @@ class AgentLoop:
                     "name": tool_use.name,
                     "result": result.content,
                     "is_error": result.is_error,
+                    "metadata": result.metadata,
                 })
                 tool_results.append({
                     "type": "tool_result",

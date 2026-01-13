@@ -25,7 +25,9 @@ from codepal.ui.console import (
     print_tool_result,
     print_tool_use,
     print_welcome,
+    set_theme,
 )
+from codepal.ui.progress import create_bash_progress
 
 __version__ = "0.1.0"
 
@@ -60,6 +62,7 @@ def setup_tools(
 async def run_agent_loop(agent: AgentLoop, user_input: str, print_mode: bool = False) -> None:
     """Run agent loop and display results."""
     spinner = None
+    bash_progress = None
 
     async for event_type, data in agent.run(user_input):
         if event_type == "thinking":
@@ -78,12 +81,23 @@ async def run_agent_loop(agent: AgentLoop, user_input: str, print_mode: bool = F
         elif event_type == "tool_use":
             if not print_mode:
                 print_tool_use(data["name"], data["input"])
+                # Start bash progress spinner for Bash tool
+                if data["name"] == "Bash":
+                    timeout = data["input"].get("timeout", 120000)
+                    command = data["input"].get("command", "")
+                    bash_progress = create_bash_progress(command, timeout)
+                    bash_progress.__enter__()
         elif event_type == "tool_result":
+            # Stop bash progress spinner if running
+            if bash_progress:
+                bash_progress.__exit__(None, None, None)
+                bash_progress = None
             if not print_mode:
                 print_tool_result(
                     data["name"],
                     data["result"],
                     data.get("is_error", False),
+                    data.get("metadata"),
                 )
         elif event_type == "error":
             if print_mode:
@@ -97,9 +111,11 @@ async def run_agent_loop(agent: AgentLoop, user_input: str, print_mode: bool = F
                 else:
                     print_error("Maximum iterations reached")
 
-    # Ensure spinner is stopped
+    # Ensure spinners are stopped
     if spinner:
         spinner.__exit__(None, None, None)
+    if bash_progress:
+        bash_progress.__exit__(None, None, None)
 
     if print_mode:
         print()
@@ -221,6 +237,11 @@ class AliasedGroup(click.Group):
     is_flag=True,
     help="Enable verbose output",
 )
+@click.option(
+    "--theme",
+    type=click.Choice(["default", "dark", "light", "minimal"]),
+    help="UI color theme",
+)
 @click.version_option(version=__version__, prog_name="codepal")
 @click.pass_context
 def main(
@@ -235,6 +256,7 @@ def main(
     max_turns: int | None,
     debug: bool,
     verbose: bool,
+    theme: str | None,
 ) -> None:
     """Codepal - AI-powered coding assistant.
 
@@ -257,6 +279,10 @@ def main(
         with cmd.make_context(prompt[0], remaining_args, parent=ctx) as sub_ctx:
             cmd.invoke(sub_ctx)
         return
+
+    # Set theme early (before any output)
+    if theme:
+        set_theme(theme)
 
     try:
         settings = get_settings()

@@ -11,6 +11,7 @@ class ToolResult:
 
     content: str | list[dict[str, Any]]
     is_error: bool = False
+    metadata: dict[str, Any] | None = None
 
 
 class BaseTool(ABC):

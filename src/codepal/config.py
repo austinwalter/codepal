@@ -13,6 +13,9 @@ class Settings(BaseSettings):
     max_iterations: int = Field(default=20)
     bash_timeout_ms: int = Field(default=120000)  # 2 minutes
 
+    # UI Settings
+    theme: str = Field(default="default")
+
     model_config = {
         "env_prefix": "CLAUDE_AGENT_",
         "env_file": ".env",
