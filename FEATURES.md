@@ -118,7 +118,7 @@
 - [x] Dry run mode (`--dry-run`) - Preview changes without executing
 - [x] Piping/stdin support - `echo "fix bugs" | codepal`
 - [x] JSON output mode (`--json`) - For scripting
-- [x] Context files (`--context file1.py`) - Auto-include specific files
+- [x] Context files (`--context file1.ts`) - Auto-include specific files
 
 ### UI
 - [ ] Collapsible output sections

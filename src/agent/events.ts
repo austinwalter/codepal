@@ -1,0 +1,89 @@
+/**
+ * Event types emitted by the agent loop.
+ */
+
+export interface ThinkingEvent {
+  type: "thinking";
+  status: "start" | "stop";
+}
+
+export interface ThinkingStartEvent {
+  type: "thinking_start";
+}
+
+export interface ThinkingDeltaEvent {
+  type: "thinking_delta";
+  content: string;
+}
+
+export interface ThinkingDoneEvent {
+  type: "thinking_done";
+  content: string;
+}
+
+export interface TextDeltaEvent {
+  type: "text_delta";
+  content: string;
+}
+
+export interface TextEvent {
+  type: "text";
+  content: string;
+}
+
+export interface ToolUseEvent {
+  type: "tool_use";
+  id: string;
+  name: string;
+  input: Record<string, unknown>;
+}
+
+export interface ToolResultEvent {
+  type: "tool_result";
+  id: string;
+  name: string;
+  result: string;
+  isError: boolean;
+  metadata?: Record<string, unknown>;
+}
+
+export interface UsageEvent {
+  type: "usage";
+  inputTokens: number;
+  outputTokens: number;
+  totalTokens: number;
+  cumulativeTokens: number;
+  estimatedCost: number;
+}
+
+export interface SummarizingEvent {
+  type: "summarizing";
+  status: "start" | "done";
+  summarized?: boolean;
+}
+
+export interface ErrorEvent {
+  type: "error";
+  message: string;
+}
+
+export type StopReason = "end_turn" | "tool_use" | "max_iterations" | "cost_limit";
+
+export interface DoneEvent {
+  type: "done";
+  stopReason: StopReason;
+}
+
+export type AgentEvent =
+  | ThinkingEvent
+  | ThinkingStartEvent
+  | ThinkingDeltaEvent
+  | ThinkingDoneEvent
+  | TextDeltaEvent
+  | TextEvent
+  | ToolUseEvent
+  | ToolResultEvent
+  | UsageEvent
+  | SummarizingEvent
+  | ErrorEvent
+  | DoneEvent;

@@ -2,57 +2,75 @@
 
 Detailed implementation documentation for developers.
 
+## Tech Stack
+
+- **Runtime**: Bun
+- **Language**: TypeScript
+- **UI Framework**: React + Ink (terminal UI)
+- **API Client**: @anthropic-ai/sdk
+- **Styling**: Chalk
+
 ## Project Structure
 
 ```
-src/codepal/
-├── __init__.py
-├── __main__.py          # Entry point for `python -m codepal`
-├── cli.py               # CLI commands and main loop
-├── config.py            # Configuration management
-├── session.py           # Session persistence
-├── summarizer.py        # Context summarization
+src/
+├── index.tsx                # Entry point, CLI argument parsing
 ├── agent/
-│   ├── __init__.py
-│   ├── loop.py          # ReAct agent loop
-│   ├── context.py       # Conversation context
-│   └── prompts.py       # System prompt building
+│   ├── index.ts             # Agent exports
+│   ├── loop.ts              # ReAct agent loop
+│   ├── context.ts           # Conversation context management
+│   ├── prompts.ts           # System prompt building
+│   └── events.ts            # Agent event types
 ├── tools/
-│   ├── __init__.py
-│   ├── registry.py      # Tool registration
-│   ├── read.py          # Read tool
-│   ├── write.py         # Write tool
-│   ├── edit.py          # Edit tool
-│   ├── glob.py          # Glob tool
-│   ├── grep.py          # Grep tool
-│   └── bash.py          # Bash tool
-└── ui/
-    ├── __init__.py
-    ├── console.py       # Main console output
-    ├── themes.py        # Color themes
-    ├── diff.py          # Diff display
-    ├── progress.py      # Progress indicators
-    └── tree.py          # Tree view
+│   ├── index.ts             # Tool exports
+│   ├── base.ts              # Base tool class/interface
+│   ├── registry.ts          # Tool registration
+│   ├── read.ts              # Read file tool
+│   ├── write.ts             # Write file tool
+│   ├── edit.ts              # Edit file tool
+│   ├── glob.ts              # Find files by pattern
+│   ├── grep.ts              # Search file contents
+│   └── bash.ts              # Execute shell commands
+├── components/
+│   ├── index.ts             # Component exports
+│   ├── App.tsx              # Main application component
+│   ├── StreamingText.tsx    # Streaming response display
+│   ├── ThinkingIndicator.tsx # Thinking/loading spinner
+│   ├── ToolUse.tsx          # Tool invocation display
+│   ├── ToolResult.tsx       # Tool result display
+│   ├── UserInput.tsx        # User input component
+│   ├── StatusBar.tsx        # Token/cost status bar
+│   ├── Welcome.tsx          # Welcome message
+│   └── Help.tsx             # Help overlay
+├── hooks/
+│   ├── index.ts             # Hook exports
+│   ├── useAgent.ts          # Agent state hook
+│   └── useStreaming.ts      # Streaming response hook
+├── config/
+│   ├── index.ts             # Config exports
+│   ├── settings.ts          # Settings management
+│   └── themes.ts            # Color themes
+├── session/
+│   ├── index.ts             # Session exports
+│   ├── manager.ts           # Session persistence
+│   └── export.ts            # Export to markdown/JSON
+└── summarizer/
+    └── (auto-summarization)
 ```
 
 ## Core Components
 
-### CLI Layer (`cli.py`)
+### Entry Point (`index.tsx`)
 
-Entry point and user interface.
+Main entry point using Ink for terminal UI.
 
 **Responsibilities:**
-- Parse command-line arguments (Click framework)
-- Handle interactive chat loop
-- Process slash commands (`/reset`, `/save`, `/load`, etc.)
-- Manage session lifecycle
+- Parse command-line arguments
+- Initialize configuration
+- Render React app to terminal
+- Handle process signals (Ctrl+C, etc.)
 
-**Key Functions:**
-- `main()` - Entry point, argument parsing
-- `interactive_chat()` - Main chat loop
-- `run_agent_loop()` - Execute single agent turn
-
-### Agent Loop (`agent/loop.py`)
+### Agent Loop (`agent/loop.ts`)
 
 Implements the ReAct pattern:
 
@@ -68,7 +86,7 @@ Implements the ReAct pattern:
    b. Wait for next input
 ```
 
-### Context Manager (`agent/context.py`)
+### Context Manager (`agent/context.ts`)
 
 Manages conversation history.
 
@@ -77,27 +95,39 @@ Manages conversation history.
 - Handle context window limits
 - Support auto-summarization for long conversations
 
-### Tool Registry (`tools/registry.py`)
+### Tool Registry (`tools/registry.ts`)
 
 Pattern for registering and executing tools:
 
-```python
-registry = ToolRegistry()
-registry.register(ReadTool())
-registry.register(WriteTool())
+```typescript
+const registry = new ToolRegistry();
+registry.register(new ReadTool());
+registry.register(new WriteTool());
 
-# Get tool definitions for API
-definitions = registry.get_all_definitions()
+// Get tool definitions for API
+const definitions = registry.getAllDefinitions();
 
-# Execute tool by name
-result = registry.execute("Read", {"file_path": "/path/to/file"})
+// Execute tool by name
+const result = await registry.execute("Read", { file_path: "/path/to/file" });
 ```
 
-### Configuration (`config.py`)
+### React Components (`components/`)
+
+Terminal UI built with Ink:
+
+- **App.tsx** - Main application shell, state management
+- **StreamingText.tsx** - Renders streaming LLM responses
+- **ThinkingIndicator.tsx** - Spinner with elapsed time
+- **ToolUse.tsx** - Shows tool being invoked with params
+- **ToolResult.tsx** - Displays tool execution results
+- **UserInput.tsx** - Text input with history support
+- **StatusBar.tsx** - Token usage and cost display
+
+### Configuration (`config/settings.ts`)
 
 Settings loaded from multiple sources (in priority order):
 1. Command-line arguments
-2. Environment variables (`ANTHROPIC_API_KEY`, `CODEPAL_*`)
+2. Environment variables (`ANTHROPIC_API_KEY`, `CLAUDE_AGENT_*`)
 3. Config file (`~/.codepal/config.json`)
 
 ## Data Flow
@@ -166,67 +196,74 @@ Tool Call from LLM
 
 ### Current Implementation (Anthropic)
 
-```python
-response = client.messages.create(
-    model="claude-sonnet-4-5-20250929",
-    max_tokens=8096,
-    system=system_prompt,
-    messages=conversation_history,
-    tools=tool_definitions,
-    stream=True,
-)
+```typescript
+const response = await client.messages.create({
+  model: "claude-sonnet-4-5-20250929",
+  max_tokens: 8096,
+  system: systemPrompt,
+  messages: conversationHistory,
+  tools: toolDefinitions,
+  stream: true,
+});
 ```
 
 ### Tool Definition Format
 
-```python
+```typescript
 {
-    "name": "Read",
-    "description": "Read file contents",
-    "input_schema": {
-        "type": "object",
-        "properties": {
-            "file_path": {"type": "string"}
-        },
-        "required": ["file_path"]
-    }
+  name: "Read",
+  description: "Read file contents",
+  input_schema: {
+    type: "object",
+    properties: {
+      file_path: { type: "string" }
+    },
+    required: ["file_path"]
+  }
 }
 ```
 
 ### Streaming Response Handling
 
-```python
-for event in response:
-    if event.type == "content_block_delta":
-        if event.delta.type == "text_delta":
-            display.append(event.delta.text)
-        elif event.delta.type == "tool_use":
-            tool_input += event.delta.partial_json
-    elif event.type == "message_stop":
-        break
+```typescript
+for await (const event of response) {
+  if (event.type === "content_block_delta") {
+    if (event.delta.type === "text_delta") {
+      display.append(event.delta.text);
+    } else if (event.delta.type === "input_json_delta") {
+      toolInput += event.delta.partial_json;
+    }
+  } else if (event.type === "message_stop") {
+    break;
+  }
+}
 ```
 
 ## Future: Provider Abstraction
 
-```python
-class LLMProvider(Protocol):
-    def create_message(
-        self,
-        model: str,
-        messages: list,
-        tools: list,
-        stream: bool = True,
-    ) -> Iterator[StreamEvent]: ...
+```typescript
+interface LLMProvider {
+  createMessage(options: {
+    model: string;
+    messages: Message[];
+    tools: Tool[];
+    stream?: boolean;
+  }): AsyncIterator<StreamEvent>;
+}
 
-# Implementations
-class AnthropicProvider(LLMProvider): ...
-class OpenAIProvider(LLMProvider): ...
-class OllamaProvider(LLMProvider): ...
+// Implementations
+class AnthropicProvider implements LLMProvider { ... }
+class OpenAIProvider implements LLMProvider { ... }
+class OllamaProvider implements LLMProvider { ... }
 ```
 
 ## Testing
 
 ### Unit Tests
+```bash
+bun test
+```
+
 - Tool execution with mocked filesystem
 - Context management
 - Configuration loading
@@ -235,6 +272,11 @@ class OllamaProvider(LLMProvider): ...
 - Full agent loop with mock API
 - Session save/load
 - CLI command handling
+
+### Type Checking
+```bash
+bun run typecheck
+```
 
 ### Manual Testing
 - Interactive sessions

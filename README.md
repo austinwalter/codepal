@@ -18,23 +18,20 @@ A CLI-based AI coding agent powered by Claude. Implements a ReAct (Reasoning + A
 ## Installation
 
 ```bash
-pip install -e .
+bun install
 ```
 
 ## Quick Start
 
 ```bash
 # Interactive mode
-codepal
+bun run start
+
+# Development mode with watch
+bun run dev
 
 # With initial prompt
-codepal "explain this codebase"
-
-# Non-interactive (print and exit)
-codepal -p "list all Python files"
-
-# Check installation
-codepal doctor
+bun run src/index.tsx "explain this codebase"
 ```
 
 ## CLI Options
@@ -121,17 +118,20 @@ Optional environment variables:
 ## Development
 
 ```bash
-# Install with dev dependencies
-pip install -e ".[dev]"
+# Install dependencies
+bun install
+
+# Run in development mode
+bun run dev
 
 # Run tests
-pytest tests/
+bun test
 
-# Run as module
-python -m codepal.cli
+# Type check
+bun run typecheck
 ```
 
 ## Requirements
 
-- Python 3.11+
+- Bun runtime
 - Anthropic API key

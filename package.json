@@ -1,0 +1,33 @@
+{
+  "name": "codepal",
+  "version": "0.1.0",
+  "description": "An open-source AI coding assistant CLI",
+  "module": "src/index.tsx",
+  "type": "module",
+  "private": true,
+  "bin": {
+    "codepal": "./bin/codepal"
+  },
+  "scripts": {
+    "start": "bun run src/index.tsx",
+    "dev": "bun --watch src/index.tsx",
+    "test": "bun test",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.39.0",
+    "ink": "^5.1.0",
+    "ink-spinner": "^5.0.0",
+    "ink-text-input": "^6.0.0",
+    "react": "^18.3.1",
+    "chalk": "^5.4.1",
+    "glob": "^11.0.0",
+    "diff": "^7.0.0"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "@types/react": "^18.3.0",
+    "@types/diff": "^6.0.0",
+    "typescript": "^5.9.0"
+  }
+}
