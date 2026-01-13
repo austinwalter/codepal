@@ -1,6 +1,9 @@
 # Reference data
 reference/
 
+# Development plan (internal)
+PLAN.md
+
 # Python bytecode and cache
 __pycache__/
 *.py[cod]

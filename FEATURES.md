@@ -1,5 +1,7 @@
 # Codepal Features
 
+> **LLM Agnostic**: Codepal is designed to work with any LLM that supports tool use - cloud APIs (Anthropic, OpenAI, Google) or local models (Ollama, llama.cpp, vLLM).
+
 ## Done
 
 ### Core
@@ -50,7 +52,9 @@
 
 ### Configuration
 - [x] Environment variable support (`ANTHROPIC_API_KEY`)
-- [x] `.env` file loading
+- [x] JSON config file (`~/.codepal/config.json`)
+- [x] First-run onboarding (prompts for API key)
+- [x] `codepal configure` command
 - [x] Model aliases (sonnet, opus, haiku)
 
 ### Core Features
@@ -70,8 +74,20 @@
 - [ ] **WebSearch** - Search the web
 - [ ] **NotebookEdit** - Edit Jupyter notebooks
 - [ ] **Task** - Spawn sub-agents for complex tasks
+  - Delegate specialized work to focused sub-agents
+  - Each sub-agent has its own system prompt optimized for the task
+  - Support for different models per sub-agent (haiku for simple, sonnet for complex)
+  - Agent types: Explore (codebase search), Plan (architecture), Bash (commands)
 - [ ] **TodoWrite** - Track task progress
 - [ ] Image/vision support in Read tool
+
+### Sub-Agents (via Task tool)
+- [ ] **code-reviewer** - Review code for bugs, security issues, style violations with confidence scoring
+- [ ] **code-architect** - Design feature architectures by analyzing existing codebase patterns
+- [ ] **code-simplifier** - Suggest ways to simplify complex/verbose code
+- [ ] **silent-failure-hunter** - Audit error handling for hidden failures
+- [ ] **test-generator** - Generate unit tests for code
+- [ ] **doc-generator** - Generate documentation from code
 
 ### Git Integration
 - [ ] Git status awareness in system prompt
@@ -107,17 +123,42 @@
 ### UI
 - [ ] Collapsible output sections
 
+### Project Configuration
+- [ ] **CLAUDE.md / CODEPAL.md support** - Project-specific instructions loaded into system prompt
+  - Define coding conventions, patterns, and rules
+  - Specify testing requirements
+  - Document project-specific commands
+- [ ] Project-specific configuration (`.codepal.toml`)
+- [ ] Project memory - Persistent notes/context per project directory
+
 ### Advanced
 - [ ] MCP (Model Context Protocol) server support
-- [ ] Hooks system (pre/post tool execution)
+- [ ] **Hooks system** (pre/post tool execution)
+  - `PreToolUse` - Run before tool execution (validation, logging)
+  - `PostToolUse` - Run after tool execution (cleanup, notifications)
+  - `SessionStart` - Run when session begins
+  - `Stop` - Run when agent completes
+- [ ] **Skills system** - Loadable skills for specialized tasks
+  - Skills are markdown files with instructions + tool access
+  - Can be bundled, user-defined, or project-specific
+  - Invoked via `/skill-name` commands
+- [ ] **Plugins system** - Marketplace for extensions
+  - Install plugins from official or custom marketplaces
+  - Plugins can provide: agents, skills, hooks, commands, MCP servers
 - [ ] Plan mode for complex tasks
 - [ ] Multiple concurrent agents
 - [ ] Custom tool plugins
-- [ ] Project-specific configuration (`.codepal.toml`)
 - [ ] Multi-model routing - Use Haiku for simple tasks, Sonnet/Opus for complex
 - [ ] Rate limit handling - Automatic retry with backoff
-- [ ] Project memory - Persistent notes/context per project directory
 - [ ] File watching - React to file changes automatically
+
+### LLM Providers
+- [ ] **Provider abstraction layer** - Unified interface for different LLM backends
+- [ ] **OpenAI provider** - GPT-4, GPT-4 Turbo support
+- [ ] **Ollama provider** - Local models (Llama, Mistral, CodeLlama, etc.)
+- [ ] **OpenRouter provider** - Multi-provider gateway
+- [ ] **Custom endpoint** - Any OpenAI-compatible API (`--api-base`)
+- [ ] **Provider auto-detection** - Based on API key format or config
 
 ### Quality of Life
 - [ ] Auto-complete for file paths
