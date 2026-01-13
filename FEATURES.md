@@ -96,7 +96,7 @@
 - [x] Image/vision support in Read tool (via sharp 0.34.5)
   - Automatic resizing for large images (max 1568px)
   - Support PNG, JPG, GIF, WebP formats
-- [ ] PDF support in Read tool
+- [x] PDF support in Read tool (via pdf-parse 2.4.5, hybrid: native + text extraction)
 
 ### Sub-Agents (via Task tool)
 

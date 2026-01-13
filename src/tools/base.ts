@@ -28,8 +28,19 @@ export interface TextContent {
   text: string;
 }
 
+/** Document content block for PDFs */
+export interface DocumentContent {
+  type: "document";
+  source: {
+    type: "base64";
+    media_type: "application/pdf";
+    data: string;
+  };
+  title?: string;
+}
+
 /** Content that can be returned from tools */
-export type ToolResultContent = string | Array<ImageContent | TextContent>;
+export type ToolResultContent = string | Array<ImageContent | TextContent | DocumentContent>;
 
 export interface ToolResult {
   /** The result content - string for text, array for multimodal */

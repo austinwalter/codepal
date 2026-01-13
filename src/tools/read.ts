@@ -1,11 +1,12 @@
 /**
- * Read tool - reads file contents with line numbers, supports images.
+ * Read tool - reads file contents with line numbers, supports images and PDFs.
  */
 
-import { Tool, type ToolResult, type JSONSchema, type ImageContent } from "./base.ts";
+import { Tool, type ToolResult, type JSONSchema, type ImageContent, type DocumentContent, type TextContent } from "./base.ts";
 import { existsSync, readFileSync, statSync } from "node:fs";
-import { extname } from "node:path";
+import { basename, extname } from "node:path";
 import sharp from "sharp";
+import { PDFParse } from "pdf-parse";
 
 /** Supported image extensions and their MIME types */
 const IMAGE_EXTENSIONS: Record<string, ImageContent["source"]["media_type"]> = {
@@ -27,7 +28,8 @@ export class ReadTool extends Tool {
 - Lines are numbered starting at 1
 - Long lines (>2000 chars) are truncated
 - Use offset and limit for large files
-- Supports images: PNG, JPG, GIF, WebP (auto-resized if too large)`;
+- Supports images: PNG, JPG, GIF, WebP (auto-resized if too large)
+- Supports PDFs: returns both native document and extracted text`;
 
   readonly inputSchema: JSONSchema = {
     type: "object",
@@ -65,8 +67,15 @@ export class ReadTool extends Tool {
         return this.error(`Not a file: ${filePath}`);
       }
 
-      // Check if it's an image
+      // Check file type by extension
       const ext = extname(filePath).toLowerCase();
+
+      // Check if it's a PDF
+      if (ext === ".pdf") {
+        return this.readPdf(filePath);
+      }
+
+      // Check if it's an image
       const mediaType = IMAGE_EXTENSIONS[ext];
       if (mediaType) {
         return this.readImage(filePath, mediaType);
@@ -163,6 +172,48 @@ export class ReadTool extends Tool {
       });
     } catch (err) {
       return this.error(`Reading image: ${err}`);
+    }
+  }
+
+  /**
+   * Read and process a PDF file.
+   * Returns both native document content and extracted text.
+   */
+  private async readPdf(filePath: string): Promise<ToolResult> {
+    try {
+      const buffer = readFileSync(filePath);
+      const filename = basename(filePath);
+
+      // Extract text for fallback/preview using pdf-parse v2 API
+      const parser = new PDFParse({ data: buffer });
+      const textResult = await parser.getText();
+      const extractedText = textResult.text.trim();
+      const numPages = textResult.total;
+      await parser.destroy();
+
+      // Create native document content
+      const documentContent: DocumentContent = {
+        type: "document",
+        source: {
+          type: "base64",
+          media_type: "application/pdf",
+          data: buffer.toString("base64"),
+        },
+        title: filename,
+      };
+
+      // Create text content with extracted text
+      const textContent: TextContent = {
+        type: "text",
+        text: `Extracted text from ${filename}:\n\n${extractedText}`,
+      };
+
+      return this.success([documentContent, textContent], {
+        pages: numPages,
+        title: filename,
+      });
+    } catch (err) {
+      return this.error(`Reading PDF: ${err}`);
     }
   }
 }
