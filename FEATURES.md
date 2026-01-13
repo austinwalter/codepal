@@ -94,6 +94,10 @@
 - [ ] `/undo` - Undo last action
 - [x] `/export` - Export conversation to markdown/JSON
 - [ ] Keyboard shortcuts (ctrl+c handling improvements)
+- [x] `?` for shortcuts - Show available keyboard shortcuts
+  - Display help overlay when `?` is pressed at empty prompt
+  - Show keybindings: Ctrl+C (cancel), Ctrl+D (exit), Ctrl+L (clear), Up/Down (history)
+  - List available slash commands with brief descriptions
 - [x] Cost limits (`--max-cost`) - Set max spend per session
 - [x] Dry run mode (`--dry-run`) - Preview changes without executing
 - [x] Piping/stdin support - `echo "fix bugs" | codepal`

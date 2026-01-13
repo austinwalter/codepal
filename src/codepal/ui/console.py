@@ -127,28 +127,56 @@ def print_thinking(message: str = "Thinking...") -> None:
 
 
 def print_input_options() -> None:
-    """Print input options/shortcuts below the prompt."""
+    """Print shortcuts help - Claude Code style."""
     theme = get_current_theme()
-    options = [
-        ["/reset to clear", "/help for commands", "exit to quit"],
-    ]
 
-    col_width = 24
-    for row in options:
-        line = "  "
-        for item in row:
-            line += f"[{theme.muted}]{item:<{col_width}}[/{theme.muted}]"
-        console.print(line)
+    console.print()
+    console.print(f"  [bold {theme.muted}]Shortcuts[/bold {theme.muted}]")
+    console.print()
+    console.print(f"    [dim]ctrl+c[/dim]   [{theme.muted}]Interrupt generation[/{theme.muted}]")
+    console.print(f"    [dim]ctrl+d[/dim]   [{theme.muted}]Exit[/{theme.muted}]")
+    console.print(f"    [dim]↑ ↓[/dim]      [{theme.muted}]Cycle through history[/{theme.muted}]")
+    console.print()
+    console.print(f"  [bold {theme.muted}]Commands[/bold {theme.muted}]")
+    console.print()
+    console.print(f"    [dim]/help[/dim]      [{theme.muted}]Show help[/{theme.muted}]")
+    console.print(f"    [dim]/reset[/dim]     [{theme.muted}]Clear conversation[/{theme.muted}]")
+    console.print(f"    [dim]/save[/dim]      [{theme.muted}]Save session[/{theme.muted}]")
+    console.print(f"    [dim]/load[/dim]      [{theme.muted}]Load session[/{theme.muted}]")
+    console.print(f"    [dim]/sessions[/dim]  [{theme.muted}]List sessions[/{theme.muted}]")
+    console.print(f"    [dim]/export[/dim]    [{theme.muted}]Export conversation[/{theme.muted}]")
+    console.print(f"    [dim]exit[/dim]       [{theme.muted}]Exit codepal[/{theme.muted}]")
+    console.print()
+
+
+async def get_user_input_async() -> str:
+    """Get input from user with styled prompt and hint below (async version)."""
+    from prompt_toolkit import PromptSession
+    from prompt_toolkit.styles import Style
+
+    theme = get_current_theme()
+    console.print()
+
+    session = PromptSession()
+
+    # Style matching Rich's "dim" - gray text, no background, no reverse
+    style = Style.from_dict({
+        "bottom-toolbar": "noreverse #666666",
+    })
+
+    result = await session.prompt_async(
+        f"{theme.symbol_user} ",
+        bottom_toolbar="? for shortcuts",
+        style=style,
+    )
+    return result
 
 
 def get_user_input() -> str:
-    """Get input from user with styled prompt."""
+    """Get input from user with styled prompt (sync fallback)."""
     theme = get_current_theme()
     console.print()
-    console.print(f"[{theme.muted}]" + "─" * 60 + f"[/{theme.muted}]")
-    result = console.input(f"[bold {theme.secondary}]{theme.symbol_user}[/bold {theme.secondary}] ")
-    console.print(f"[{theme.muted}]" + "─" * 60 + f"[/{theme.muted}]")
-    return result
+    return console.input(f"[bold {theme.secondary}]{theme.symbol_user}[/bold {theme.secondary}] ")
 
 
 class ThinkingSpinner:

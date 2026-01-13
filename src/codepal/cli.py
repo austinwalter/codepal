@@ -32,7 +32,7 @@ from codepal.ui.console import (
     create_spinner,
     create_streaming_display,
     create_thinking_display,
-    get_user_input,
+    get_user_input_async,
     print_error,
     print_help,
     print_input_options,
@@ -240,7 +240,7 @@ async def interactive_chat(
     try:
         while True:
             try:
-                user_input = get_user_input()
+                user_input = await get_user_input_async()
 
                 if user_input.lower() in ("exit", "quit"):
                     console.print("[dim]Goodbye![/dim]")
@@ -629,7 +629,7 @@ async def run_interactive_with_prompt(
 
         while True:
             try:
-                user_input = get_user_input()
+                user_input = await get_user_input_async()
 
                 if user_input.lower() in ("exit", "quit"):
                     console.print("[dim]Goodbye![/dim]")
