@@ -502,9 +502,34 @@ def main(
     try:
         settings = get_settings()
     except Exception as e:
-        print_error(f"Configuration error: {e}")
-        print_error("Make sure ANTHROPIC_API_KEY is set")
-        sys.exit(1)
+        # API key not found - prompt user to enter one
+        from codepal.config import CONFIG_FILE, load_config, save_config
+
+        console.print("\n[bold]Welcome to Codepal![/bold]\n")
+        console.print("[dim]No API key found. Let's set one up.[/dim]\n")
+
+        api_key = click.prompt(
+            "Enter your Anthropic API key",
+            hide_input=True,
+        )
+
+        if not api_key.strip():
+            print_error("API key cannot be empty")
+            sys.exit(1)
+
+        # Save to config file
+        config = load_config()
+        config["apiKey"] = api_key
+        save_config(config)
+
+        console.print(f"\n[green]✓[/green] API key saved to {CONFIG_FILE}\n")
+
+        # Reload settings
+        try:
+            settings = get_settings()
+        except Exception:
+            print_error("Failed to load settings after saving API key")
+            sys.exit(1)
 
     # Override settings with CLI options
     if model:
@@ -722,16 +747,19 @@ async def run_interactive_with_prompt(
 @main.command()
 def doctor() -> None:
     """Check the health of your Codepal installation."""
+    from codepal.config import CONFIG_FILE, get_api_key
+
     console.print("\n[bold]Codepal Doctor[/bold]\n")
 
     checks = []
 
     # Check API key
-    import os
-    if os.environ.get("ANTHROPIC_API_KEY"):
-        checks.append(("API Key", True, "ANTHROPIC_API_KEY is set"))
+    api_key = get_api_key()
+    if api_key:
+        source = "environment" if "ANTHROPIC_API_KEY" in os.environ else str(CONFIG_FILE)
+        checks.append(("API Key", True, f"Configured via {source}"))
     else:
-        checks.append(("API Key", False, "ANTHROPIC_API_KEY is not set"))
+        checks.append(("API Key", False, f"Not configured. Run 'codepal configure' or set ANTHROPIC_API_KEY"))
 
     # Check Python version
     import platform
@@ -779,6 +807,41 @@ def tools() -> None:
         desc_lines = tool_def["description"].strip().split("\n")
         console.print(f"  {desc_lines[0]}")
         console.print()
+
+
+@main.command()
+def configure() -> None:
+    """Configure Codepal with your API key."""
+    from codepal.config import CONFIG_FILE, load_config, save_config
+
+    console.print("\n[bold]Codepal Configuration[/bold]\n")
+
+    # Check if already configured
+    config = load_config()
+    if config.get("apiKey"):
+        console.print(f"[dim]Existing config found at {CONFIG_FILE}[/dim]")
+        if not click.confirm("Do you want to overwrite it?", default=False):
+            console.print("[dim]Cancelled.[/dim]")
+            return
+
+    # Prompt for API key
+    api_key = click.prompt(
+        "Enter your Anthropic API key",
+        hide_input=True,
+    )
+
+    if not api_key.startswith("sk-"):
+        console.print("[yellow]Warning: API key doesn't start with 'sk-'[/yellow]")
+        if not click.confirm("Continue anyway?", default=False):
+            console.print("[dim]Cancelled.[/dim]")
+            return
+
+    # Save to config file
+    config["apiKey"] = api_key
+    save_config(config)
+
+    console.print(f"\n[green]✓[/green] API key saved to {CONFIG_FILE}")
+    console.print("[dim]You can now run 'codepal' to start.[/dim]\n")
 
 
 def cli() -> None:
