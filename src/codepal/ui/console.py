@@ -216,3 +216,161 @@ def _truncate(text: str, max_length: int) -> str:
     if len(text) > max_length:
         return text[: max_length - 3] + "..."
     return text
+
+
+def print_usage(usage: dict[str, Any]) -> None:
+    """Print token usage summary.
+
+    Args:
+        usage: Dict with input_tokens, output_tokens, estimated_cost, etc.
+    """
+    theme = get_current_theme()
+    tokens = usage.get("total_tokens", 0)
+    cost = usage.get("estimated_cost", 0)
+    console.print(f"[{theme.muted}]◈ {tokens:,} tokens (~${cost:.4f})[/{theme.muted}]")
+
+
+class StreamingTextDisplay:
+    """Display streaming text with live updates."""
+
+    def __init__(self) -> None:
+        self.text = ""
+        self.live: Live | None = None
+        self.started = False
+
+    def start(self) -> None:
+        """Start the live display."""
+        if not self.started:
+            self.live = Live(Text(""), console=console, refresh_per_second=10, transient=True)
+            self.live.__enter__()
+            self.started = True
+
+    def append(self, delta: str) -> None:
+        """Append text delta and update display.
+
+        Args:
+            delta: Text chunk to append
+        """
+        if not self.started:
+            self.start()
+
+        self.text += delta
+        if self.live:
+            theme = get_current_theme()
+            display = Text()
+            display.append(f"{theme.symbol_assistant} ", style=f"bold {theme.primary}")
+            display.append(self.text)
+            self.live.update(display)
+
+    def finish(self) -> None:
+        """Finish streaming and print final formatted text."""
+        if self.live:
+            self.live.__exit__(None, None, None)
+            self.live = None
+        if self.text:
+            print_assistant_text(self.text)
+        self.started = False
+
+    def __enter__(self) -> "StreamingTextDisplay":
+        return self
+
+    def __exit__(self, *args: Any) -> None:
+        self.finish()
+
+
+def create_streaming_display() -> StreamingTextDisplay:
+    """Create a streaming text display."""
+    return StreamingTextDisplay()
+
+
+class ThinkingDisplay:
+    """Display extended thinking output."""
+
+    def __init__(self) -> None:
+        self.thinking_text = ""
+        self.live: Live | None = None
+        self.started = False
+
+    def start(self) -> None:
+        """Start the thinking display."""
+        if not self.started:
+            theme = get_current_theme()
+            self.live = Live(
+                Text(f"{theme.symbol_thinking} Thinking...", style=theme.muted),
+                console=console,
+                refresh_per_second=4,
+                transient=True,
+            )
+            self.live.__enter__()
+            self.started = True
+
+    def append(self, delta: str) -> None:
+        """Append thinking text delta.
+
+        Args:
+            delta: Text chunk to append
+        """
+        if not self.started:
+            self.start()
+
+        self.thinking_text += delta
+        if self.live:
+            theme = get_current_theme()
+            display = Text()
+            display.append(f"{theme.symbol_thinking} ", style=theme.warning)
+            # Show last 200 chars of thinking
+            preview = self.thinking_text[-200:] if len(self.thinking_text) > 200 else self.thinking_text
+            if len(self.thinking_text) > 200:
+                preview = "..." + preview
+            display.append(preview, style=theme.muted)
+            self.live.update(display)
+
+    def finish(self) -> None:
+        """Finish thinking display and show summary."""
+        if self.live:
+            self.live.__exit__(None, None, None)
+            self.live = None
+        if self.thinking_text:
+            theme = get_current_theme()
+            word_count = len(self.thinking_text.split())
+            console.print(f"[{theme.muted}]{theme.symbol_thinking} Thought for {word_count} words[/{theme.muted}]")
+        self.started = False
+
+    def __enter__(self) -> "ThinkingDisplay":
+        return self
+
+    def __exit__(self, *args: Any) -> None:
+        self.finish()
+
+
+def create_thinking_display() -> ThinkingDisplay:
+    """Create a thinking display."""
+    return ThinkingDisplay()
+
+
+def print_sessions_list(sessions: list[dict[str, Any]]) -> None:
+    """Print list of saved sessions.
+
+    Args:
+        sessions: List of session metadata dicts
+    """
+    theme = get_current_theme()
+    console.print(f"\n[bold {theme.primary}]Saved Sessions[/bold {theme.primary}]\n")
+
+    if not sessions:
+        console.print(f"  [{theme.muted}]No saved sessions[/{theme.muted}]")
+        console.print()
+        return
+
+    for session in sessions[:10]:  # Show last 10
+        created = session.get("created_at", "")[:10]  # Just the date
+        name = session.get("name", "Unnamed")
+        msg_count = session.get("message_count", 0)
+        session_id = session.get("id", "")
+
+        console.print(f"  [{theme.accent}]{session_id}[/{theme.accent}] - {name}")
+        console.print(f"    [{theme.muted}]{created} | {msg_count} messages[/{theme.muted}]")
+
+    if len(sessions) > 10:
+        console.print(f"\n  [{theme.muted}]... and {len(sessions) - 10} more[/{theme.muted}]")
+    console.print()

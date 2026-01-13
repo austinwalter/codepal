@@ -10,6 +10,7 @@ import anthropic
 from codepal.agent.context import ConversationContext
 from codepal.agent.prompts import build_system_prompt
 from codepal.config import get_settings
+from codepal.summarizer import auto_summarize_context, should_summarize
 from codepal.tools.registry import ToolRegistry
 
 
@@ -64,9 +65,11 @@ class AgentLoop:
 
         Yields events as tuples of (event_type, data):
         - ("thinking", {"status": "start"|"stop"}) - API call in progress
-        - ("text", {"content": "..."}) - Text response from model
+        - ("text_delta", {"content": "..."}) - Streaming text chunk
+        - ("text", {"content": "..."}) - Complete text response (after streaming)
         - ("tool_use", {"id": "...", "name": "...", "input": {...}}) - Tool being called
         - ("tool_result", {"id": "...", "name": "...", "result": "...", "is_error": bool})
+        - ("usage", {"input_tokens": ..., "output_tokens": ..., ...}) - Token usage
         - ("done", {"stop_reason": "..."}) - Agent finished
 
         Args:
@@ -77,50 +80,134 @@ class AgentLoop:
         """
         self.context.add_user_message(user_message)
 
+        # Check if auto-summarization is needed
+        if self.settings.auto_summarize and should_summarize(
+            self.context, self.settings.summarize_threshold
+        ):
+            yield ("summarizing", {"status": "start"})
+            was_summarized, summary = auto_summarize_context(
+                self.context,
+                self.client,
+                keep_recent=self.settings.summarize_keep_recent,
+            )
+            yield ("summarizing", {"status": "done", "summarized": was_summarized})
+
         for iteration in range(self.settings.max_iterations):
             # Signal that we're waiting for API response
             yield ("thinking", {"status": "start"})
 
-            # Send request to Claude
+            # Build API parameters
+            api_params: dict[str, Any] = {
+                "model": self.settings.model,
+                "max_tokens": self.settings.max_tokens,
+                "system": self.context.system_prompt,
+                "tools": self.tools.get_all_definitions(),
+                "messages": self.context.to_api_messages(),
+            }
+
+            # Add extended thinking if enabled
+            if self.settings.enable_thinking:
+                api_params["thinking"] = {
+                    "type": "enabled",
+                    "budget_tokens": self.settings.thinking_budget,
+                }
+
+            # Send request to Claude with streaming
             try:
-                response = self.client.messages.create(
-                    model=self.settings.model,
-                    max_tokens=self.settings.max_tokens,
-                    system=self.context.system_prompt,
-                    tools=self.tools.get_all_definitions(),
-                    messages=self.context.to_api_messages(),
-                )
+                with self.client.messages.stream(**api_params) as stream:
+                    yield ("thinking", {"status": "stop"})
+
+                    # Process streaming events
+                    tool_uses: list[Any] = []
+                    assistant_content: list[dict[str, Any]] = []
+                    current_text = ""
+                    current_tool_input = ""
+                    current_tool_info: dict[str, Any] | None = None
+                    current_thinking = ""
+                    in_thinking_block = False
+
+                    for event in stream:
+                        if event.type == "content_block_start":
+                            if event.content_block.type == "text":
+                                current_text = ""
+                            elif event.content_block.type == "tool_use":
+                                current_tool_info = {
+                                    "id": event.content_block.id,
+                                    "name": event.content_block.name,
+                                }
+                                current_tool_input = ""
+                            elif event.content_block.type == "thinking":
+                                in_thinking_block = True
+                                current_thinking = ""
+                                yield ("thinking_start", {})
+
+                        elif event.type == "content_block_delta":
+                            if event.delta.type == "text_delta":
+                                yield ("text_delta", {"content": event.delta.text})
+                                current_text += event.delta.text
+                            elif event.delta.type == "input_json_delta":
+                                current_tool_input += event.delta.partial_json
+                            elif event.delta.type == "thinking_delta":
+                                yield ("thinking_delta", {"content": event.delta.thinking})
+                                current_thinking += event.delta.thinking
+
+                        elif event.type == "content_block_stop":
+                            if in_thinking_block:
+                                # Thinking block finished
+                                yield ("thinking_done", {"content": current_thinking})
+                                assistant_content.append({
+                                    "type": "thinking",
+                                    "thinking": current_thinking,
+                                })
+                                in_thinking_block = False
+                                current_thinking = ""
+                            elif current_text:
+                                # Text block finished
+                                yield ("text", {"content": current_text})
+                                assistant_content.append({
+                                    "type": "text",
+                                    "text": current_text,
+                                })
+                                current_text = ""
+                            elif current_tool_info:
+                                # Tool use block finished - parse the accumulated JSON
+                                import json
+                                try:
+                                    tool_input = json.loads(current_tool_input) if current_tool_input else {}
+                                except json.JSONDecodeError:
+                                    tool_input = {}
+
+                                tool_use_data = {
+                                    "id": current_tool_info["id"],
+                                    "name": current_tool_info["name"],
+                                    "input": tool_input,
+                                }
+                                tool_uses.append(type("ToolUse", (), tool_use_data)())
+                                assistant_content.append({
+                                    "type": "tool_use",
+                                    **tool_use_data,
+                                })
+                                yield ("tool_use", tool_use_data)
+                                current_tool_info = None
+                                current_tool_input = ""
+
+                    # Get final message for usage and stop_reason
+                    response = stream.get_final_message()
+
             except anthropic.APIError as e:
                 yield ("thinking", {"status": "stop"})
                 yield ("error", {"message": f"API error: {str(e)}"})
                 return
 
-            yield ("thinking", {"status": "stop"})
-
-            # Process response content blocks
-            tool_uses: list[Any] = []
-            assistant_content: list[dict[str, Any]] = []
-
-            for block in response.content:
-                if block.type == "text":
-                    yield ("text", {"content": block.text})
-                    assistant_content.append({
-                        "type": "text",
-                        "text": block.text,
-                    })
-                elif block.type == "tool_use":
-                    tool_uses.append(block)
-                    assistant_content.append({
-                        "type": "tool_use",
-                        "id": block.id,
-                        "name": block.name,
-                        "input": block.input,
-                    })
-                    yield ("tool_use", {
-                        "id": block.id,
-                        "name": block.name,
-                        "input": block.input,
-                    })
+            # Track usage stats
+            self.context.usage_stats.add(response.usage)
+            yield ("usage", {
+                "input_tokens": response.usage.input_tokens,
+                "output_tokens": response.usage.output_tokens,
+                "total_tokens": response.usage.input_tokens + response.usage.output_tokens,
+                "cumulative_tokens": self.context.usage_stats.total_tokens,
+                "estimated_cost": self.context.usage_stats.estimate_cost(self.settings.model),
+            })
 
             # Add assistant message to context
             self.context.add_assistant_message(assistant_content)

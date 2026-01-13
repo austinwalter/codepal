@@ -5,10 +5,15 @@ A CLI-based AI coding agent powered by Claude. Implements a ReAct (Reasoning + A
 ## Features
 
 - **Interactive Chat** - Multi-turn conversations with context
-- **File Operations** - Read, write, and edit files
+- **Streaming Responses** - See text as it's generated in real-time
+- **Extended Thinking** - Enable Claude's extended thinking for complex problems
+- **File Operations** - Read, write, and edit files with diff display
 - **Code Search** - Find files by pattern and search contents with regex
-- **Shell Integration** - Execute bash commands
-- **Rich UI** - Terminal output with colors and markdown rendering
+- **Shell Integration** - Execute bash commands with progress indicators
+- **Session Persistence** - Save and resume conversations across sessions
+- **Token Tracking** - Monitor token usage and estimated costs
+- **Rich UI** - Color themes, syntax highlighting, tree views, and markdown rendering
+- **Auto-Summarization** - Automatically condense long conversations
 
 ## Installation
 
@@ -38,6 +43,11 @@ codepal doctor
 |--------|-------------|
 | `-p, --print` | Print response and exit (non-interactive) |
 | `--model <model>` | Model to use ('sonnet', 'opus', 'haiku', or full name) |
+| `--thinking/--no-thinking` | Enable extended thinking mode |
+| `--thinking-budget <tokens>` | Max tokens for thinking (default: 10000) |
+| `--resume <session_id>` | Resume a previous session by ID |
+| `--continue` | Continue the most recent session |
+| `--theme <theme>` | UI color theme (default, dark, light, minimal) |
 | `--system-prompt` | Custom system prompt |
 | `--append-system-prompt` | Append to default system prompt |
 | `--allowed-tools` | Tools to allow (comma/space-separated) |
@@ -53,6 +63,18 @@ codepal doctor
 |---------|-------------|
 | `doctor` | Check installation health |
 | `tools` | List available tools |
+
+## Session Commands
+
+Use these commands during an interactive session:
+
+| Command | Description |
+|---------|-------------|
+| `/save [name]` | Save current session |
+| `/load <id>` | Load a saved session |
+| `/sessions` | List all saved sessions |
+| `/reset` | Clear conversation history |
+| `exit` or `quit` | Exit the program |
 
 ## Configuration
 
@@ -70,6 +92,12 @@ Optional environment variables:
 | `CLAUDE_AGENT_MAX_TOKENS` | `8096` | Max tokens per response |
 | `CLAUDE_AGENT_MAX_ITERATIONS` | `20` | Max agent loop iterations |
 | `CLAUDE_AGENT_BASH_TIMEOUT_MS` | `120000` | Bash timeout (ms) |
+| `CLAUDE_AGENT_THEME` | `default` | UI theme (default, dark, light, minimal) |
+| `CLAUDE_AGENT_ENABLE_THINKING` | `false` | Enable extended thinking |
+| `CLAUDE_AGENT_THINKING_BUDGET` | `10000` | Max thinking tokens |
+| `CLAUDE_AGENT_AUTO_SAVE_SESSIONS` | `true` | Auto-save on exit |
+| `CLAUDE_AGENT_AUTO_SUMMARIZE` | `true` | Auto-summarize long contexts |
+| `CLAUDE_AGENT_SUMMARIZE_THRESHOLD` | `50000` | Token threshold for summarization |
 
 ## Available Tools
 

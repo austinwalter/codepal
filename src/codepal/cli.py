@@ -2,6 +2,7 @@
 
 import asyncio
 import sys
+from typing import Any
 
 import click
 
@@ -14,16 +15,27 @@ from codepal.tools.file_write import WriteTool
 from codepal.tools.glob_tool import GlobTool
 from codepal.tools.grep_tool import GrepTool
 from codepal.tools.registry import ToolRegistry
+from codepal.session import (
+    delete_session,
+    generate_session_id,
+    get_latest_session_id,
+    list_sessions,
+    load_session,
+    save_session,
+)
 from codepal.ui.console import (
     console,
     create_spinner,
+    create_streaming_display,
+    create_thinking_display,
     get_user_input,
-    print_assistant_text,
     print_error,
     print_input_options,
+    print_sessions_list,
     print_status,
     print_tool_result,
     print_tool_use,
+    print_usage,
     print_welcome,
     set_theme,
 )
@@ -63,6 +75,8 @@ async def run_agent_loop(agent: AgentLoop, user_input: str, print_mode: bool = F
     """Run agent loop and display results."""
     spinner = None
     bash_progress = None
+    streaming_display = None
+    thinking_display = None
 
     async for event_type, data in agent.run(user_input):
         if event_type == "thinking":
@@ -73,12 +87,39 @@ async def run_agent_loop(agent: AgentLoop, user_input: str, print_mode: bool = F
                 elif data["status"] == "stop" and spinner:
                     spinner.__exit__(None, None, None)
                     spinner = None
-        elif event_type == "text":
+        elif event_type == "thinking_start":
+            # Extended thinking started
+            if not print_mode:
+                thinking_display = create_thinking_display()
+                thinking_display.start()
+        elif event_type == "thinking_delta":
+            # Extended thinking chunk
+            if not print_mode and thinking_display:
+                thinking_display.append(data["content"])
+        elif event_type == "thinking_done":
+            # Extended thinking finished
+            if thinking_display:
+                thinking_display.finish()
+                thinking_display = None
+        elif event_type == "text_delta":
+            # Streaming text chunks
             if print_mode:
                 print(data["content"], end="", flush=True)
             else:
-                print_assistant_text(data["content"])
+                if streaming_display is None:
+                    streaming_display = create_streaming_display()
+                streaming_display.append(data["content"])
+        elif event_type == "text":
+            # Complete text block (after streaming)
+            if not print_mode and streaming_display:
+                streaming_display.finish()
+                streaming_display = None
+            # In print mode, text was already printed via text_delta
         elif event_type == "tool_use":
+            # Finish any streaming text before tool use
+            if streaming_display:
+                streaming_display.finish()
+                streaming_display = None
             if not print_mode:
                 print_tool_use(data["name"], data["input"])
                 # Start bash progress spinner for Bash tool
@@ -99,6 +140,15 @@ async def run_agent_loop(agent: AgentLoop, user_input: str, print_mode: bool = F
                     data.get("is_error", False),
                     data.get("metadata"),
                 )
+        elif event_type == "usage":
+            if not print_mode:
+                print_usage(data)
+        elif event_type == "summarizing":
+            if not print_mode:
+                if data["status"] == "start":
+                    print_status("Summarizing conversation history...")
+                elif data["status"] == "done" and data.get("summarized"):
+                    print_status("Conversation summarized")
         elif event_type == "error":
             if print_mode:
                 print(f"Error: {data['message']}", file=sys.stderr)
@@ -111,55 +161,108 @@ async def run_agent_loop(agent: AgentLoop, user_input: str, print_mode: bool = F
                 else:
                     print_error("Maximum iterations reached")
 
-    # Ensure spinners are stopped
+    # Ensure spinners and displays are stopped
     if spinner:
         spinner.__exit__(None, None, None)
     if bash_progress:
         bash_progress.__exit__(None, None, None)
+    if streaming_display:
+        streaming_display.finish()
+    if thinking_display:
+        thinking_display.finish()
 
     if print_mode:
         print()
 
 
-async def interactive_chat(agent: AgentLoop, verbose: bool = False) -> None:
-    """Run interactive chat session."""
+async def interactive_chat(
+    agent: AgentLoop,
+    settings: Any,
+    verbose: bool = False,
+) -> None:
+    """Run interactive chat session.
+
+    Args:
+        agent: The agent loop
+        settings: Application settings
+        verbose: Enable verbose output
+    """
     print_welcome()
 
-    while True:
-        try:
-            user_input = get_user_input()
+    # Generate session ID for auto-save
+    current_session_id = generate_session_id()
 
-            if user_input.lower() in ("exit", "quit"):
-                console.print("[dim]Goodbye![/dim]")
+    try:
+        while True:
+            try:
+                user_input = get_user_input()
+
+                if user_input.lower() in ("exit", "quit"):
+                    console.print("[dim]Goodbye![/dim]")
+                    break
+
+                if not user_input.strip():
+                    continue
+
+                if user_input.strip() == "?":
+                    print_input_options()
+                    continue
+
+                if user_input.strip() == "/reset":
+                    agent.reset()
+                    print_status("Conversation reset")
+                    continue
+
+                # Session commands
+                if user_input.strip().startswith("/save"):
+                    parts = user_input.strip().split(maxsplit=1)
+                    name = parts[1] if len(parts) > 1 else None
+                    path = save_session(agent.context, name=name, model=settings.model)
+                    print_status(f"Session saved: {path.name}")
+                    continue
+
+                if user_input.strip().startswith("/load"):
+                    parts = user_input.strip().split(maxsplit=1)
+                    if len(parts) < 2:
+                        print_error("Usage: /load <session_id>")
+                        continue
+                    try:
+                        context, metadata = load_session(parts[1])
+                        agent.context = context
+                        print_status(f"Loaded session: {metadata['name']}")
+                    except FileNotFoundError:
+                        print_error(f"Session not found: {parts[1]}")
+                    continue
+
+                if user_input.strip() == "/sessions":
+                    sessions = list_sessions()
+                    print_sessions_list(sessions)
+                    continue
+
+                console.print()
+                await run_agent_loop(agent, user_input)
+                console.print()
+
+            except KeyboardInterrupt:
+                console.print("\n[dim]Interrupted. Type 'exit' to quit.[/dim]")
+                continue
+            except EOFError:
+                console.print("\n[dim]Goodbye![/dim]")
                 break
-
-            if not user_input.strip():
-                continue
-
-            if user_input.strip() == "?":
-                print_input_options()
-                continue
-
-            if user_input.strip() == "/reset":
-                agent.reset()
-                print_status("Conversation reset")
-                continue
-
-            console.print()
-            await run_agent_loop(agent, user_input)
-            console.print()
-
-        except KeyboardInterrupt:
-            console.print("\n[dim]Interrupted. Type 'exit' to quit.[/dim]")
-            continue
-        except EOFError:
-            console.print("\n[dim]Goodbye![/dim]")
-            break
-        except Exception as e:
-            print_error(str(e))
-            if verbose:
-                import traceback
-                console.print(f"[dim]{traceback.format_exc()}[/dim]")
+            except Exception as e:
+                print_error(str(e))
+                if verbose:
+                    import traceback
+                    console.print(f"[dim]{traceback.format_exc()}[/dim]")
+    finally:
+        # Auto-save on exit if enabled and there are messages
+        if settings.auto_save_sessions and len(agent.context.messages) > 0:
+            save_session(
+                agent.context,
+                session_id=current_session_id,
+                model=settings.model,
+            )
+            print_status(f"Session auto-saved: {current_session_id}")
 
 
 def parse_tools_list(tools_str: str | None) -> list[str] | None:
@@ -242,6 +345,27 @@ class AliasedGroup(click.Group):
     type=click.Choice(["default", "dark", "light", "minimal"]),
     help="UI color theme",
 )
+@click.option(
+    "--thinking/--no-thinking",
+    default=None,
+    help="Enable extended thinking mode",
+)
+@click.option(
+    "--thinking-budget",
+    type=int,
+    help="Maximum tokens for thinking (default: 10000)",
+)
+@click.option(
+    "--resume",
+    "resume_session",
+    help="Resume a previous session by ID",
+)
+@click.option(
+    "--continue",
+    "continue_last",
+    is_flag=True,
+    help="Continue the most recent session",
+)
 @click.version_option(version=__version__, prog_name="codepal")
 @click.pass_context
 def main(
@@ -257,6 +381,10 @@ def main(
     debug: bool,
     verbose: bool,
     theme: str | None,
+    thinking: bool | None,
+    thinking_budget: int | None,
+    resume_session: str | None,
+    continue_last: bool,
 ) -> None:
     """Codepal - AI-powered coding assistant.
 
@@ -303,6 +431,12 @@ def main(
     if max_turns:
         settings.max_iterations = max_turns
 
+    # Apply thinking settings
+    if thinking is not None:
+        settings.enable_thinking = thinking
+    if thinking_budget:
+        settings.thinking_budget = thinking_budget
+
     # Parse tool filtering
     allowed = parse_tools_list(allowed_tools)
     disallowed = parse_tools_list(disallowed_tools)
@@ -321,6 +455,25 @@ def main(
         append_system_prompt=append_system_prompt,
     )
 
+    # Handle session resume/continue
+    if continue_last:
+        latest_id = get_latest_session_id()
+        if latest_id:
+            try:
+                context, metadata = load_session(latest_id)
+                agent.context = context
+                print_status(f"Resuming session: {metadata['name']}")
+            except Exception as e:
+                print_error(f"Failed to load session: {e}")
+    elif resume_session:
+        try:
+            context, metadata = load_session(resume_session)
+            agent.context = context
+            print_status(f"Resuming session: {metadata['name']}")
+        except FileNotFoundError:
+            print_error(f"Session not found: {resume_session}")
+            sys.exit(1)
+
     # Join prompt tuple into string
     prompt_text = " ".join(prompt) if prompt else ""
 
@@ -330,58 +483,105 @@ def main(
             sys.exit(1)
         asyncio.run(run_agent_loop(agent, prompt_text, print_mode=True))
     elif prompt_text:
-        asyncio.run(run_interactive_with_prompt(agent, prompt_text, verbose))
+        asyncio.run(run_interactive_with_prompt(agent, prompt_text, settings, verbose))
     else:
-        asyncio.run(interactive_chat(agent, verbose))
+        asyncio.run(interactive_chat(agent, settings, verbose))
 
 
 async def run_interactive_with_prompt(
     agent: AgentLoop,
     initial_prompt: str,
+    settings: Any,
     verbose: bool = False,
 ) -> None:
-    """Run interactive session with an initial prompt."""
+    """Run interactive session with an initial prompt.
+
+    Args:
+        agent: The agent loop
+        initial_prompt: Initial prompt to run
+        settings: Application settings
+        verbose: Enable verbose output
+    """
     print_welcome()
     console.print(f"[dim]> {initial_prompt}[/dim]\n")
 
-    await run_agent_loop(agent, initial_prompt)
-    console.print()
+    # Generate session ID for auto-save
+    current_session_id = generate_session_id()
 
-    while True:
-        try:
-            user_input = get_user_input()
+    try:
+        await run_agent_loop(agent, initial_prompt)
+        console.print()
 
-            if user_input.lower() in ("exit", "quit"):
-                console.print("[dim]Goodbye![/dim]")
+        while True:
+            try:
+                user_input = get_user_input()
+
+                if user_input.lower() in ("exit", "quit"):
+                    console.print("[dim]Goodbye![/dim]")
+                    break
+
+                if not user_input.strip():
+                    continue
+
+                if user_input.strip() == "?":
+                    print_input_options()
+                    continue
+
+                if user_input.strip() == "/reset":
+                    agent.reset()
+                    print_status("Conversation reset")
+                    continue
+
+                # Session commands
+                if user_input.strip().startswith("/save"):
+                    parts = user_input.strip().split(maxsplit=1)
+                    name = parts[1] if len(parts) > 1 else None
+                    path = save_session(agent.context, name=name, model=settings.model)
+                    print_status(f"Session saved: {path.name}")
+                    continue
+
+                if user_input.strip().startswith("/load"):
+                    parts = user_input.strip().split(maxsplit=1)
+                    if len(parts) < 2:
+                        print_error("Usage: /load <session_id>")
+                        continue
+                    try:
+                        context, metadata = load_session(parts[1])
+                        agent.context = context
+                        print_status(f"Loaded session: {metadata['name']}")
+                    except FileNotFoundError:
+                        print_error(f"Session not found: {parts[1]}")
+                    continue
+
+                if user_input.strip() == "/sessions":
+                    sessions = list_sessions()
+                    print_sessions_list(sessions)
+                    continue
+
+                console.print()
+                await run_agent_loop(agent, user_input)
+                console.print()
+
+            except KeyboardInterrupt:
+                console.print("\n[dim]Interrupted. Type 'exit' to quit.[/dim]")
+                continue
+            except EOFError:
+                console.print("\n[dim]Goodbye![/dim]")
                 break
-
-            if not user_input.strip():
-                continue
-
-            if user_input.strip() == "?":
-                print_input_options()
-                continue
-
-            if user_input.strip() == "/reset":
-                agent.reset()
-                print_status("Conversation reset")
-                continue
-
-            console.print()
-            await run_agent_loop(agent, user_input)
-            console.print()
-
-        except KeyboardInterrupt:
-            console.print("\n[dim]Interrupted. Type 'exit' to quit.[/dim]")
-            continue
-        except EOFError:
-            console.print("\n[dim]Goodbye![/dim]")
-            break
-        except Exception as e:
-            print_error(str(e))
-            if verbose:
-                import traceback
-                console.print(f"[dim]{traceback.format_exc()}[/dim]")
+            except Exception as e:
+                print_error(str(e))
+                if verbose:
+                    import traceback
+                    console.print(f"[dim]{traceback.format_exc()}[/dim]")
+    finally:
+        # Auto-save on exit if enabled and there are messages
+        if settings.auto_save_sessions and len(agent.context.messages) > 0:
+            save_session(
+                agent.context,
+                session_id=current_session_id,
+                model=settings.model,
+            )
+            print_status(f"Session auto-saved: {current_session_id}")
 
 
 # ============================================================================

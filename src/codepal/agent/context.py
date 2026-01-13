@@ -5,6 +5,61 @@ from datetime import datetime
 from typing import Any
 
 
+# Pricing per 1M tokens (as of 2025)
+MODEL_PRICING: dict[str, dict[str, float]] = {
+    "claude-sonnet-4-5-20250929": {"input": 3.0, "output": 15.0},
+    "claude-opus-4-5-20251101": {"input": 15.0, "output": 75.0},
+    "claude-haiku-3-5-20241022": {"input": 0.25, "output": 1.25},
+}
+
+
+@dataclass
+class UsageStats:
+    """Track API usage statistics."""
+
+    input_tokens: int = 0
+    output_tokens: int = 0
+    cache_read_tokens: int = 0
+    cache_creation_tokens: int = 0
+
+    def add(self, usage: Any) -> None:
+        """Add usage from an API response.
+
+        Args:
+            usage: Usage object from API response
+        """
+        self.input_tokens += getattr(usage, "input_tokens", 0)
+        self.output_tokens += getattr(usage, "output_tokens", 0)
+        self.cache_read_tokens += getattr(usage, "cache_read_input_tokens", 0)
+        self.cache_creation_tokens += getattr(usage, "cache_creation_input_tokens", 0)
+
+    @property
+    def total_tokens(self) -> int:
+        """Total tokens used."""
+        return self.input_tokens + self.output_tokens
+
+    def estimate_cost(self, model: str) -> float:
+        """Estimate cost in USD based on model pricing.
+
+        Args:
+            model: Model name
+
+        Returns:
+            Estimated cost in USD
+        """
+        prices = MODEL_PRICING.get(model, MODEL_PRICING["claude-sonnet-4-5-20250929"])
+        input_cost = (self.input_tokens / 1_000_000) * prices["input"]
+        output_cost = (self.output_tokens / 1_000_000) * prices["output"]
+        return input_cost + output_cost
+
+    def reset(self) -> None:
+        """Reset all counters."""
+        self.input_tokens = 0
+        self.output_tokens = 0
+        self.cache_read_tokens = 0
+        self.cache_creation_tokens = 0
+
+
 @dataclass
 class Message:
     """A single message in the conversation."""
@@ -20,6 +75,7 @@ class ConversationContext:
 
     messages: list[Message] = field(default_factory=list)
     system_prompt: str = ""
+    usage_stats: UsageStats = field(default_factory=UsageStats)
 
     def add_user_message(self, content: str) -> None:
         """Add a user message to the conversation.
@@ -79,8 +135,9 @@ class ConversationContext:
         return total_chars // 4
 
     def clear(self) -> None:
-        """Clear all messages."""
+        """Clear all messages and reset usage stats."""
         self.messages.clear()
+        self.usage_stats.reset()
 
     def __len__(self) -> int:
         return len(self.messages)

@@ -44,23 +44,26 @@
 - [x] `exit`/`quit` - Exit program
 - [x] `doctor` - Check installation health
 - [x] `tools` - List available tools
+- [x] `/save [name]` - Save current session
+- [x] `/load <id>` - Load a saved session
+- [x] `/sessions` - List saved sessions
 
 ### Configuration
 - [x] Environment variable support (`ANTHROPIC_API_KEY`)
 - [x] `.env` file loading
 - [x] Model aliases (sonnet, opus, haiku)
 
+### Core Features
+- [x] Streaming responses (real-time text as it arrives)
+- [x] Extended thinking support (`--thinking`, `--thinking-budget`)
+- [x] Token/cost tracking (displayed after each response)
+- [x] Session persistence (`/save`, `/load`, `--resume`)
+- [x] Conversation history across sessions (`--continue`)
+- [x] Auto-summarization for long contexts (configurable threshold)
+
 ---
 
 ## To Do
-
-### Core
-- [ ] Streaming responses (show text as it arrives)
-- [ ] Extended thinking support
-- [ ] Token/cost tracking
-- [ ] Session persistence (save/load conversations)
-- [ ] Conversation history across sessions
-- [ ] Auto-summarization for long contexts
 
 ### Tools
 - [ ] **WebFetch** - Fetch and process web pages
