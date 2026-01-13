@@ -29,6 +29,18 @@ src/
 │   ├── context.ts           # Conversation context management
 │   ├── prompts.ts           # System prompt building
 │   └── events.ts            # Agent event types
+├── agents/                  # Built-in agent definitions (markdown)
+│   ├── index.ts             # Agent loader exports
+│   ├── loader.ts            # Markdown frontmatter parser
+│   ├── explore.md           # Explore agent
+│   ├── bash.md              # Bash agent
+│   ├── general-purpose.md   # General-purpose agent
+│   └── plan.md              # Plan agent
+├── plugins/                 # Bundled plugins
+│   ├── review-toolkit/
+│   │   └── agents/          # code-reviewer, code-simplifier, silent-failure-hunter
+│   └── feature-dev/
+│       └── agents/          # code-architect
 ├── tools/
 │   ├── index.ts             # Tool exports
 │   ├── base.ts              # Base tool class/interface
@@ -38,7 +50,11 @@ src/
 │   ├── edit.ts              # Edit file tool
 │   ├── glob.ts              # Find files by pattern
 │   ├── grep.ts              # Search file contents
-│   └── bash.ts              # Execute shell commands
+│   ├── bash.ts              # Execute shell commands
+│   ├── task.ts              # Sub-agent spawning
+│   ├── todo-write.ts        # Task progress tracking
+│   ├── web-fetch.ts         # Fetch and process web pages
+│   └── web-search.ts        # Web search (mock provider)
 ├── components/
 │   ├── index.ts             # Component exports
 │   ├── App.tsx              # Main application component
@@ -612,25 +628,51 @@ plugin-name/
 
 ## Agent Architecture
 
-Agents are autonomous subprocesses with specialized capabilities:
+Agents are autonomous subprocesses with specialized capabilities, defined in markdown files with YAML frontmatter.
+
+### Agent Loading
+
+Agents are loaded from multiple sources with later sources overriding earlier:
+
+```
+1. Built-in agents     (src/agents/*.md)
+2. Bundled plugins     (src/plugins/[name]/agents/*.md)
+3. User plugins        (~/.codepal/plugins/[name]/agents/*.md)
+4. User agents         (~/.codepal/agents/*.md)
+```
+
+The loader (`src/agents/loader.ts`) parses markdown frontmatter without external dependencies:
+
+```typescript
+interface AgentDefinition {
+  name: string;
+  description: string;
+  systemPrompt: string;      // Body of the markdown file
+  allowedTools?: string[];   // Tools available to this agent
+  defaultModel?: string;     // sonnet, opus, haiku
+  maxIterations?: number;    // Max agent loop iterations
+  color?: string;            // UI color
+  source?: "built-in" | "plugin" | "user";
+  pluginName?: string;       // If from a plugin
+}
+
+// Get all agents (cached)
+const agents = getAllAgents();
+
+// Get specific agent
+const agent = getAgent("code-reviewer");
+```
 
 ### Agent File Format
 
 ```markdown
 ---
 name: code-reviewer
-description: Use this agent when... Examples:
-<example>
-Context: [Scenario description]
-user: "[What user says]"
-assistant: "[How Claude responds]"
-<commentary>
-[Why agent triggers]
-</commentary>
-</example>
-model: inherit    # inherit/sonnet/opus/haiku
-color: green      # blue/cyan/green/yellow/magenta/red
-tools: ["Read", "Grep", "Glob"]  # Optional tool restrictions
+description: Use this agent when reviewing code for bugs...
+tools: Glob, Grep, Read, Bash
+model: sonnet
+maxIterations: 20
+color: red
 ---
 
 You are an expert code reviewer...
@@ -645,21 +687,36 @@ You are an expert code reviewer...
 - Suggested fix
 ```
 
-### Built-in Agent Types (Task Tool)
+### Built-in Agent Types
 
-| Agent Type | Purpose |
-|------------|---------|
-| `Explore` | Fast codebase exploration (Haiku-powered) |
-| `Plan` | Architecture and implementation planning |
-| `Bash` | Command execution specialist |
-| `general-purpose` | Multi-step task handling |
+| Agent Type | Location | Purpose |
+|------------|----------|---------|
+| `Explore` | src/agents/ | Fast codebase exploration (Haiku-powered) |
+| `Bash` | src/agents/ | Command execution specialist |
+| `general-purpose` | src/agents/ | Multi-step task handling |
+| `Plan` | src/agents/ | Architecture and implementation planning |
+
+### Bundled Plugin Agents
+
+| Agent Type | Plugin | Purpose |
+|------------|--------|---------|
+| `code-reviewer` | review-toolkit | Code review for bugs, security, style |
+| `code-simplifier` | review-toolkit | Simplify complex/verbose code |
+| `silent-failure-hunter` | review-toolkit | Audit error handling for hidden failures |
+| `code-architect` | feature-dev | Design feature architectures |
 
 ### Agent Triggering
 
-Agents trigger based on:
-1. Description field matching user intent
-2. `<example>` blocks providing context
-3. Explicit invocation via Task tool
+Agents are invoked via the Task tool:
+
+```typescript
+// Example: invoke the code-reviewer agent
+{
+  "prompt": "Review the authentication module",
+  "subagent_type": "code-reviewer",
+  "description": "Review auth module"
+}
+```
 
 ---
 

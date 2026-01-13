@@ -102,18 +102,26 @@
 - [ ] PDF support in Read tool
 
 ### Sub-Agents (via Task tool)
+
+Agents are loaded from markdown files with YAML frontmatter. Load order (later overrides earlier):
+1. Built-in agents (`src/agents/`)
+2. Bundled plugins (`src/plugins/[name]/agents/`)
+3. User plugins (`~/.codepal/plugins/[name]/agents/`)
+4. User agents (`~/.codepal/agents/`)
+
+**Built-in agents** (core functionality):
+- [x] **Explore** - Fast codebase exploration (Haiku-powered)
+- [x] **Bash** - Command execution specialist
+- [x] **general-purpose** - Multi-step task handling
+- [x] **Plan** - Architecture and implementation planning
+
+**Bundled plugins**:
+
+*review-toolkit* - Code quality and review tools:
 - [x] **code-reviewer** - Review code for bugs, security issues, style violations
   - Confidence scoring (0-100, only report ≥80)
   - CLAUDE.md compliance checking
   - File:line references for issues
-- [x] **code-architect** - Design feature architectures by analyzing existing codebase patterns
-  - Multiple approach generation (minimal, clean, pragmatic)
-  - Trade-off analysis
-  - Implementation roadmaps
-- [ ] **code-explorer** - Deep codebase analysis for understanding features
-  - Entry point tracing
-  - Data flow analysis
-  - Key component identification
 - [x] **code-simplifier** - Suggest ways to simplify complex/verbose code
   - Preserve functionality while improving structure
   - Reduce unnecessary complexity and nesting
@@ -121,6 +129,18 @@
   - Silent catch block detection
   - Missing error logging
   - Inappropriate fallback behavior
+
+*feature-dev* - Feature development tools:
+- [x] **code-architect** - Design feature architectures by analyzing existing codebase patterns
+  - Multiple approach generation (minimal, clean, pragmatic)
+  - Trade-off analysis
+  - Implementation roadmaps
+
+**Planned agents**:
+- [ ] **code-explorer** - Deep codebase analysis for understanding features
+  - Entry point tracing
+  - Data flow analysis
+  - Key component identification
 - [ ] **pr-test-analyzer** - Analyze test coverage quality
   - Behavioral vs line coverage analysis
   - Critical gap identification
