@@ -63,6 +63,7 @@ class AgentLoop:
         """Run the agent loop for a user message.
 
         Yields events as tuples of (event_type, data):
+        - ("thinking", {"status": "start"|"stop"}) - API call in progress
         - ("text", {"content": "..."}) - Text response from model
         - ("tool_use", {"id": "...", "name": "...", "input": {...}}) - Tool being called
         - ("tool_result", {"id": "...", "name": "...", "result": "...", "is_error": bool})
@@ -77,6 +78,9 @@ class AgentLoop:
         self.context.add_user_message(user_message)
 
         for iteration in range(self.settings.max_iterations):
+            # Signal that we're waiting for API response
+            yield ("thinking", {"status": "start"})
+
             # Send request to Claude
             try:
                 response = self.client.messages.create(
@@ -87,8 +91,11 @@ class AgentLoop:
                     messages=self.context.to_api_messages(),
                 )
             except anthropic.APIError as e:
+                yield ("thinking", {"status": "stop"})
                 yield ("error", {"message": f"API error: {str(e)}"})
                 return
+
+            yield ("thinking", {"status": "stop"})
 
             # Process response content blocks
             tool_uses: list[Any] = []

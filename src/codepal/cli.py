@@ -16,9 +16,11 @@ from codepal.tools.grep_tool import GrepTool
 from codepal.tools.registry import ToolRegistry
 from codepal.ui.console import (
     console,
+    create_spinner,
     get_user_input,
     print_assistant_text,
     print_error,
+    print_input_options,
     print_status,
     print_tool_result,
     print_tool_use,
@@ -57,8 +59,18 @@ def setup_tools(
 
 async def run_agent_loop(agent: AgentLoop, user_input: str, print_mode: bool = False) -> None:
     """Run agent loop and display results."""
+    spinner = None
+
     async for event_type, data in agent.run(user_input):
-        if event_type == "text":
+        if event_type == "thinking":
+            if not print_mode:
+                if data["status"] == "start":
+                    spinner = create_spinner("Thinking...")
+                    spinner.__enter__()
+                elif data["status"] == "stop" and spinner:
+                    spinner.__exit__(None, None, None)
+                    spinner = None
+        elif event_type == "text":
             if print_mode:
                 print(data["content"], end="", flush=True)
             else:
@@ -85,6 +97,10 @@ async def run_agent_loop(agent: AgentLoop, user_input: str, print_mode: bool = F
                 else:
                     print_error("Maximum iterations reached")
 
+    # Ensure spinner is stopped
+    if spinner:
+        spinner.__exit__(None, None, None)
+
     if print_mode:
         print()
 
@@ -102,6 +118,10 @@ async def interactive_chat(agent: AgentLoop, verbose: bool = False) -> None:
                 break
 
             if not user_input.strip():
+                continue
+
+            if user_input.strip() == "?":
+                print_input_options()
                 continue
 
             if user_input.strip() == "/reset":
@@ -310,6 +330,10 @@ async def run_interactive_with_prompt(
                 break
 
             if not user_input.strip():
+                continue
+
+            if user_input.strip() == "?":
+                print_input_options()
                 continue
 
             if user_input.strip() == "/reset":
