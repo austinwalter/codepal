@@ -125,6 +125,7 @@ export async function createDefaultRegistry(
     { BashTool },
     { TaskTool },
     { TodoWriteTool },
+    { WebFetchTool },
   ] = await Promise.all([
     import("./read.ts"),
     import("./write.ts"),
@@ -134,6 +135,7 @@ export async function createDefaultRegistry(
     import("./bash.ts"),
     import("./task.ts"),
     import("./todo-write.ts"),
+    import("./web-fetch.ts"),
   ]);
 
   const allTools: Record<string, BaseTool> = {
@@ -145,6 +147,7 @@ export async function createDefaultRegistry(
     Bash: new BashTool({ timeoutMs: bashTimeoutMs }),
     Task: new TaskTool(),
     TodoWrite: new TodoWriteTool(),
+    WebFetch: new WebFetchTool(),
   };
 
   for (const [name, tool] of Object.entries(allTools)) {

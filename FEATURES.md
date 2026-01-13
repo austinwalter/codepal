@@ -80,8 +80,11 @@
 
 ## To Do
 
+### Setup
+- [ ] Install Bun runtime (`curl -fsSL https://bun.sh/install | bash`)
+
 ### Tools
-- [ ] **WebFetch** - Fetch and process web pages with AI summarization
+- [x] **WebFetch** - Fetch and process web pages with AI summarization
 - [ ] **WebSearch** - Search the web with up-to-date information
 - [ ] **NotebookEdit** - Edit Jupyter notebooks (.ipynb) cell by cell
 - [ ] **AskUserQuestion** - Interactive question dialogs
