@@ -85,7 +85,7 @@
 
 ### Tools
 - [x] **WebFetch** - Fetch and process web pages with AI summarization
-- [ ] **WebSearch** - Search the web with up-to-date information
+- [x] **WebSearch** - Search the web (mock provider, ready for real API integration)
 - [ ] **NotebookEdit** - Edit Jupyter notebooks (.ipynb) cell by cell
 - [ ] **AskUserQuestion** - Interactive question dialogs
   - Multi-select support
