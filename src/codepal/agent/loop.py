@@ -23,20 +23,38 @@ class AgentLoop:
     4. Loop back to step 2 with tool results until done
     """
 
-    def __init__(self, tool_registry: ToolRegistry) -> None:
+    def __init__(
+        self,
+        tool_registry: ToolRegistry,
+        system_prompt: str | None = None,
+        append_system_prompt: str | None = None,
+    ) -> None:
         """Initialize the agent loop.
 
         Args:
             tool_registry: Registry of available tools
+            system_prompt: Custom system prompt (replaces default)
+            append_system_prompt: Text to append to the default system prompt
         """
         self.settings = get_settings()
         self.client = anthropic.Anthropic(api_key=self.settings.anthropic_api_key)
         self.tools = tool_registry
         self.context = ConversationContext()
-        self.context.system_prompt = build_system_prompt(
-            cwd=str(Path.cwd()),
-            platform=f"{sys.platform} ({platform.system()} {platform.release()})",
-        )
+
+        # Build system prompt
+        if system_prompt:
+            # Use custom system prompt directly
+            self.context.system_prompt = system_prompt
+        else:
+            # Use default system prompt
+            self.context.system_prompt = build_system_prompt(
+                cwd=str(Path.cwd()),
+                platform=f"{sys.platform} ({platform.system()} {platform.release()})",
+            )
+
+        # Append additional instructions if provided
+        if append_system_prompt:
+            self.context.system_prompt += f"\n\n{append_system_prompt}"
 
     async def run(
         self,
