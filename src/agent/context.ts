@@ -2,6 +2,8 @@
  * Conversation context management.
  */
 
+import type { ImageContent, TextContent, ToolResultContent } from "../tools/base.ts";
+
 export interface ContentBlock {
   type: "text" | "tool_use" | "tool_result" | "thinking";
   text?: string;
@@ -9,10 +11,13 @@ export interface ContentBlock {
   name?: string;
   input?: Record<string, unknown>;
   tool_use_id?: string;
-  content?: string;
+  /** Tool result content - can be string or array of image/text blocks */
+  content?: ToolResultContent;
   is_error?: boolean;
   thinking?: string;
 }
+
+export type { ImageContent, TextContent };
 
 export interface Message {
   role: "user" | "assistant";

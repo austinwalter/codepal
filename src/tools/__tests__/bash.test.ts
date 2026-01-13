@@ -30,7 +30,7 @@ describe("BashTool", () => {
     });
 
     expect(result.isError).toBe(true);
-    expect(result.content.toLowerCase()).toContain("timed out");
+    expect((result.content as string).toLowerCase()).toContain("timed out");
   });
 
   test("command with stderr", async () => {

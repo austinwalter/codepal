@@ -80,9 +80,6 @@
 
 ## To Do
 
-### Setup
-- [ ] Install Bun runtime (`curl -fsSL https://bun.sh/install | bash`)
-
 ### Tools
 - [x] **WebFetch** - Fetch and process web pages with AI summarization
 - [x] **WebSearch** - Search the web (mock provider, ready for real API integration)
@@ -96,8 +93,8 @@
   - Supports multiple language servers
 - [ ] **KillShell** - Kill running background shell processes
 - [ ] **TaskOutput** - Retrieve output from background tasks
-- [ ] Image/vision support in Read tool (via sharp 0.33.5)
-  - Automatic resizing for large images
+- [x] Image/vision support in Read tool (via sharp 0.34.5)
+  - Automatic resizing for large images (max 1568px)
   - Support PNG, JPG, GIF, WebP formats
 - [ ] PDF support in Read tool
 

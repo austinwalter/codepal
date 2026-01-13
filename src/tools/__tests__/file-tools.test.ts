@@ -41,7 +41,7 @@ describe("ReadTool", () => {
     const result = await tool.execute({ file_path: "/nonexistent/file.txt" });
 
     expect(result.isError).toBe(true);
-    expect(result.content.toLowerCase()).toContain("not found");
+    expect((result.content as string).toLowerCase()).toContain("not found");
   });
 
   test("read with offset and limit", async () => {
@@ -150,7 +150,7 @@ describe("EditTool", () => {
     });
 
     expect(result.isError).toBe(true);
-    expect(result.content.toLowerCase()).toContain("not found");
+    expect((result.content as string).toLowerCase()).toContain("not found");
   });
 
   test("edit nonexistent file", async () => {
@@ -163,7 +163,7 @@ describe("EditTool", () => {
     });
 
     expect(result.isError).toBe(true);
-    expect(result.content.toLowerCase()).toContain("not found");
+    expect((result.content as string).toLowerCase()).toContain("not found");
   });
 
   test("edit with multiple matches fails", async () => {

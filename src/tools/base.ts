@@ -12,9 +12,28 @@ export interface JSONSchema {
   default?: unknown;
 }
 
+/** Image content block for multimodal tool results */
+export interface ImageContent {
+  type: "image";
+  source: {
+    type: "base64";
+    media_type: "image/jpeg" | "image/png" | "image/gif" | "image/webp";
+    data: string;
+  };
+}
+
+/** Text content block for multimodal tool results */
+export interface TextContent {
+  type: "text";
+  text: string;
+}
+
+/** Content that can be returned from tools */
+export type ToolResultContent = string | Array<ImageContent | TextContent>;
+
 export interface ToolResult {
-  /** The result content - usually a string, can be structured */
-  content: string;
+  /** The result content - string for text, array for multimodal */
+  content: ToolResultContent;
   /** Whether the tool execution resulted in an error */
   isError: boolean;
   /** Optional metadata (e.g., diffs for Edit tool) */
@@ -71,7 +90,7 @@ export abstract class Tool implements BaseTool {
   /**
    * Helper to create a successful result.
    */
-  protected success(content: string, metadata?: Record<string, unknown>): ToolResult {
+  protected success(content: ToolResultContent, metadata?: Record<string, unknown>): ToolResult {
     return { content, isError: false, metadata };
   }
 

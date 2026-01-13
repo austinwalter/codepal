@@ -211,24 +211,29 @@ export class AgentLoop {
             toolUse.input,
             this.settings.dryRun
           );
+
+          // For events, stringify non-string content for display
+          const displayContent =
+            typeof result.content === "string"
+              ? result.content
+              : Array.isArray(result.content)
+                ? `[Image: ${result.content.length} block(s)]`
+                : JSON.stringify(result.content);
+
           yield {
             type: "tool_result",
             id: toolUse.id,
             name: toolUse.name,
-            result:
-              typeof result.content === "string"
-                ? result.content
-                : JSON.stringify(result.content),
+            result: displayContent,
             isError: result.isError,
             metadata: result.metadata,
           };
+
+          // For API, pass through array content directly (supports images)
           toolResults.push({
             type: "tool_result",
             tool_use_id: toolUse.id,
-            content:
-              typeof result.content === "string"
-                ? result.content
-                : JSON.stringify(result.content),
+            content: result.content,
             is_error: result.isError,
           });
         }
