@@ -43,6 +43,10 @@ codepal doctor
 |--------|-------------|
 | `-p, --print` | Print response and exit (non-interactive) |
 | `--model <model>` | Model to use ('sonnet', 'opus', 'haiku', or full name) |
+| `--json` | Output response as JSON (for scripting) |
+| `--max-cost <usd>` | Stop when estimated cost exceeds limit |
+| `--dry-run` | Preview tool actions without executing |
+| `--context <file>` | Include file in context (repeatable) |
 | `--thinking/--no-thinking` | Enable extended thinking mode |
 | `--thinking-budget <tokens>` | Max tokens for thinking (default: 10000) |
 | `--resume <session_id>` | Resume a previous session by ID |
@@ -70,9 +74,11 @@ Use these commands during an interactive session:
 
 | Command | Description |
 |---------|-------------|
+| `/help [topic]` | Show help (topics: tools, commands) |
 | `/save [name]` | Save current session |
 | `/load <id>` | Load a saved session |
 | `/sessions` | List all saved sessions |
+| `/export [format]` | Export conversation (markdown, json) |
 | `/reset` | Clear conversation history |
 | `exit` or `quit` | Exit the program |
 
@@ -98,6 +104,8 @@ Optional environment variables:
 | `CLAUDE_AGENT_AUTO_SAVE_SESSIONS` | `true` | Auto-save on exit |
 | `CLAUDE_AGENT_AUTO_SUMMARIZE` | `true` | Auto-summarize long contexts |
 | `CLAUDE_AGENT_SUMMARIZE_THRESHOLD` | `50000` | Token threshold for summarization |
+| `CLAUDE_AGENT_MAX_COST` | (none) | Max cost limit in USD |
+| `CLAUDE_AGENT_DRY_RUN` | `false` | Preview without executing |
 
 ## Available Tools
 

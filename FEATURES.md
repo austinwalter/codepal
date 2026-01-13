@@ -86,13 +86,19 @@
 - [ ] Secrets detection (prevent committing .env, etc.)
 
 ### CLI
-- [ ] `/help` command with detailed usage
+- [x] `/help` command with detailed usage
 - [ ] `/compact` - Toggle compact output mode
 - [ ] `/model` - Switch models mid-session
 - [ ] `/cost` - Show token usage and cost
 - [ ] `/history` - Show conversation history
 - [ ] `/undo` - Undo last action
+- [x] `/export` - Export conversation to markdown/JSON
 - [ ] Keyboard shortcuts (ctrl+c handling improvements)
+- [x] Cost limits (`--max-cost`) - Set max spend per session
+- [x] Dry run mode (`--dry-run`) - Preview changes without executing
+- [x] Piping/stdin support - `echo "fix bugs" | codepal`
+- [x] JSON output mode (`--json`) - For scripting
+- [x] Context files (`--context file1.py`) - Auto-include specific files
 
 ### UI
 - [ ] Collapsible output sections
@@ -104,6 +110,10 @@
 - [ ] Multiple concurrent agents
 - [ ] Custom tool plugins
 - [ ] Project-specific configuration (`.codepal.toml`)
+- [ ] Multi-model routing - Use Haiku for simple tasks, Sonnet/Opus for complex
+- [ ] Rate limit handling - Automatic retry with backoff
+- [ ] Project memory - Persistent notes/context per project directory
+- [ ] File watching - React to file changes automatically
 
 ### Quality of Life
 - [ ] Auto-complete for file paths

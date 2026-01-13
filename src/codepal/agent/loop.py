@@ -201,13 +201,20 @@ class AgentLoop:
 
             # Track usage stats
             self.context.usage_stats.add(response.usage)
+            current_cost = self.context.usage_stats.estimate_cost(self.settings.model)
             yield ("usage", {
                 "input_tokens": response.usage.input_tokens,
                 "output_tokens": response.usage.output_tokens,
                 "total_tokens": response.usage.input_tokens + response.usage.output_tokens,
                 "cumulative_tokens": self.context.usage_stats.total_tokens,
-                "estimated_cost": self.context.usage_stats.estimate_cost(self.settings.model),
+                "estimated_cost": current_cost,
             })
+
+            # Check cost limit
+            if self.settings.max_cost is not None and current_cost > self.settings.max_cost:
+                yield ("error", {"message": f"Cost limit (${self.settings.max_cost:.4f}) exceeded: ${current_cost:.4f}"})
+                yield ("done", {"stop_reason": "cost_limit"})
+                return
 
             # Add assistant message to context
             self.context.add_assistant_message(assistant_content)
@@ -227,6 +234,7 @@ class AgentLoop:
                 result = await self.tools.execute(
                     tool_use.name,
                     tool_use.input,
+                    dry_run=self.settings.dry_run,
                 )
                 yield ("tool_result", {
                     "id": tool_use.id,

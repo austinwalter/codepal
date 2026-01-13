@@ -175,3 +175,98 @@ def get_latest_session_id() -> str | None:
     """
     sessions = list_sessions()
     return sessions[0]["id"] if sessions else None
+
+
+def _format_content_for_export(content: str | list) -> str:
+    """Format message content for export.
+
+    Args:
+        content: Message content (string or list of blocks)
+
+    Returns:
+        Formatted string
+    """
+    if isinstance(content, str):
+        return content
+
+    parts = []
+    for block in content:
+        if isinstance(block, dict):
+            if block.get("type") == "text":
+                parts.append(block.get("text", ""))
+            elif block.get("type") == "tool_use":
+                parts.append(f"\n**Tool: {block.get('name', 'unknown')}**\n```\n{block.get('input', {})}\n```")
+            elif block.get("type") == "tool_result":
+                result = block.get("content", "")
+                is_error = block.get("is_error", False)
+                prefix = "Error" if is_error else "Result"
+                parts.append(f"\n**{prefix}:**\n```\n{result}\n```")
+    return "\n".join(parts)
+
+
+def export_to_markdown(
+    context: ConversationContext,
+    filepath: Path | None = None,
+) -> Path:
+    """Export conversation as markdown file.
+
+    Args:
+        context: The conversation context to export
+        filepath: Optional output path (auto-generated if not provided)
+
+    Returns:
+        Path to the exported file
+    """
+    if filepath is None:
+        filepath = Path.cwd() / f"conversation_{datetime.now():%Y%m%d_%H%M%S}.md"
+
+    lines = ["# Conversation Export\n"]
+    lines.append(f"*Exported: {datetime.now():%Y-%m-%d %H:%M:%S}*\n")
+    lines.append("---\n")
+
+    for msg in context.messages:
+        role = "**User:**" if msg.role == "user" else "**Assistant:**"
+        content = _format_content_for_export(msg.content)
+        lines.append(f"{role}\n\n{content}\n")
+        lines.append("---\n")
+
+    filepath.write_text("\n".join(lines))
+    return filepath
+
+
+def export_to_json(
+    context: ConversationContext,
+    filepath: Path | None = None,
+) -> Path:
+    """Export conversation as JSON file.
+
+    Args:
+        context: The conversation context to export
+        filepath: Optional output path (auto-generated if not provided)
+
+    Returns:
+        Path to the exported file
+    """
+    if filepath is None:
+        filepath = Path.cwd() / f"conversation_{datetime.now():%Y%m%d_%H%M%S}.json"
+
+    # Convert messages to serializable format
+    messages_data = []
+    for msg in context.messages:
+        messages_data.append({
+            "role": msg.role,
+            "content": msg.content,
+            "timestamp": msg.timestamp.isoformat(),
+        })
+
+    export_data = {
+        "exported_at": datetime.now().isoformat(),
+        "system_prompt": context.system_prompt,
+        "messages": messages_data,
+        "usage": asdict(context.usage_stats),
+    }
+
+    with open(filepath, "w") as f:
+        json.dump(export_data, f, indent=2)
+
+    return filepath

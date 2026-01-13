@@ -43,12 +43,18 @@ class ToolRegistry:
         """
         return [tool.to_api_format() for tool in self._tools.values()]
 
-    async def execute(self, name: str, tool_input: dict[str, Any]) -> ToolResult:
+    async def execute(
+        self,
+        name: str,
+        tool_input: dict[str, Any],
+        dry_run: bool = False,
+    ) -> ToolResult:
         """Execute a tool by name.
 
         Args:
             name: Tool name
             tool_input: Tool parameters
+            dry_run: If True, return what would happen without executing
 
         Returns:
             ToolResult with content and error status
@@ -59,6 +65,16 @@ class ToolRegistry:
                 content=f"Error: Unknown tool '{name}'",
                 is_error=True,
             )
+
+        # Dry run mode - describe what would happen without executing
+        if dry_run and name in ("Write", "Edit", "Bash"):
+            params_str = ", ".join(f"{k}={repr(v)[:50]}" for k, v in tool_input.items())
+            return ToolResult(
+                content=f"[DRY RUN] Would execute {name}({params_str})",
+                is_error=False,
+                metadata={"dry_run": True},
+            )
+
         try:
             return await tool.execute(**tool_input)
         except Exception as e:

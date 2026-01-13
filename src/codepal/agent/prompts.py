@@ -58,3 +58,42 @@ def build_system_prompt(cwd: str, platform: str = "unknown") -> str:
         Formatted system prompt
     """
     return SYSTEM_PROMPT.format(cwd=cwd, platform=platform)
+
+
+def build_context_section(file_patterns: list[str] | tuple[str, ...]) -> str:
+    """Read files matching patterns and format as context section.
+
+    Args:
+        file_patterns: List of file paths or glob patterns
+
+    Returns:
+        Formatted context section for system prompt
+    """
+    import glob
+    from pathlib import Path
+
+    if not file_patterns:
+        return ""
+
+    sections = []
+    for pattern in file_patterns:
+        # Expand glob patterns
+        matches = glob.glob(pattern, recursive=True)
+        if not matches:
+            # Try as literal path
+            matches = [pattern] if Path(pattern).exists() else []
+
+        for filepath in matches:
+            path = Path(filepath)
+            if path.is_file():
+                try:
+                    content = path.read_text()
+                    sections.append(f'<context file="{filepath}">\n{content}\n</context>')
+                except Exception:
+                    # Skip files that can't be read
+                    continue
+
+    if not sections:
+        return ""
+
+    return "\n\n## Provided Context Files\n\n" + "\n\n".join(sections)

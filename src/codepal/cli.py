@@ -1,12 +1,14 @@
 """CLI interface for Codepal."""
 
 import asyncio
+import json
 import sys
 from typing import Any
 
 import click
 
 from codepal.agent.loop import AgentLoop
+from codepal.agent.prompts import build_context_section
 from codepal.config import get_settings
 from codepal.tools.bash_tool import BashTool
 from codepal.tools.file_edit import EditTool
@@ -17,6 +19,8 @@ from codepal.tools.grep_tool import GrepTool
 from codepal.tools.registry import ToolRegistry
 from codepal.session import (
     delete_session,
+    export_to_json,
+    export_to_markdown,
     generate_session_id,
     get_latest_session_id,
     list_sessions,
@@ -30,6 +34,7 @@ from codepal.ui.console import (
     create_thinking_display,
     get_user_input,
     print_error,
+    print_help,
     print_input_options,
     print_sessions_list,
     print_status,
@@ -71,8 +76,48 @@ def setup_tools(
     return registry
 
 
-async def run_agent_loop(agent: AgentLoop, user_input: str, print_mode: bool = False) -> None:
+async def run_agent_loop(
+    agent: AgentLoop,
+    user_input: str,
+    print_mode: bool = False,
+    json_output: bool = False,
+) -> None:
     """Run agent loop and display results."""
+    # JSON output mode - collect all events and output structured JSON
+    if json_output:
+        result: dict[str, Any] = {
+            "success": True,
+            "response": "",
+            "tool_calls": [],
+            "usage": {},
+            "stop_reason": None,
+        }
+        async for event_type, data in agent.run(user_input):
+            if event_type == "text_delta":
+                result["response"] += data["content"]
+            elif event_type == "tool_use":
+                result["tool_calls"].append({
+                    "id": data["id"],
+                    "name": data["name"],
+                    "input": data["input"],
+                })
+            elif event_type == "tool_result":
+                # Find matching tool call and add result
+                for tc in result["tool_calls"]:
+                    if tc["id"] == data["id"]:
+                        tc["result"] = data["result"]
+                        tc["is_error"] = data.get("is_error", False)
+                        break
+            elif event_type == "usage":
+                result["usage"] = data
+            elif event_type == "error":
+                result["success"] = False
+                result["error"] = data["message"]
+            elif event_type == "done":
+                result["stop_reason"] = data["stop_reason"]
+        print(json.dumps(result, indent=2))
+        return
+
     spinner = None
     bash_progress = None
     streaming_display = None
@@ -208,6 +253,12 @@ async def interactive_chat(
                     print_input_options()
                     continue
 
+                if user_input.strip().startswith("/help"):
+                    parts = user_input.strip().split(maxsplit=1)
+                    topic = parts[1] if len(parts) > 1 else None
+                    print_help(topic)
+                    continue
+
                 if user_input.strip() == "/reset":
                     agent.reset()
                     print_status("Conversation reset")
@@ -237,6 +288,16 @@ async def interactive_chat(
                 if user_input.strip() == "/sessions":
                     sessions = list_sessions()
                     print_sessions_list(sessions)
+                    continue
+
+                if user_input.strip().startswith("/export"):
+                    parts = user_input.strip().split()
+                    format_type = parts[1] if len(parts) > 1 else "markdown"
+                    if format_type == "json":
+                        path = export_to_json(agent.context)
+                    else:
+                        path = export_to_markdown(agent.context)
+                    print_status(f"Exported to: {path}")
                     continue
 
                 console.print()
@@ -366,6 +427,28 @@ class AliasedGroup(click.Group):
     is_flag=True,
     help="Continue the most recent session",
 )
+@click.option(
+    "--json",
+    "json_output",
+    is_flag=True,
+    help="Output response as JSON (for scripting)",
+)
+@click.option(
+    "--max-cost",
+    type=float,
+    help="Maximum cost limit in USD before stopping",
+)
+@click.option(
+    "--dry-run",
+    is_flag=True,
+    help="Preview tool actions without executing",
+)
+@click.option(
+    "--context",
+    "context_files",
+    multiple=True,
+    help="Files to include in context (can be specified multiple times)",
+)
 @click.version_option(version=__version__, prog_name="codepal")
 @click.pass_context
 def main(
@@ -385,6 +468,10 @@ def main(
     thinking_budget: int | None,
     resume_session: str | None,
     continue_last: bool,
+    json_output: bool,
+    max_cost: float | None,
+    dry_run: bool,
+    context_files: tuple[str, ...],
 ) -> None:
     """Codepal - AI-powered coding assistant.
 
@@ -437,6 +524,12 @@ def main(
     if thinking_budget:
         settings.thinking_budget = thinking_budget
 
+    # Apply cost and dry-run settings
+    if max_cost is not None:
+        settings.max_cost = max_cost
+    if dry_run:
+        settings.dry_run = dry_run
+
     # Parse tool filtering
     allowed = parse_tools_list(allowed_tools)
     disallowed = parse_tools_list(disallowed_tools)
@@ -448,11 +541,21 @@ def main(
         disallowed_tools=disallowed,
     )
 
+    # Build context section from provided files
+    context_section = build_context_section(context_files) if context_files else ""
+
+    # Combine append_system_prompt with context section
+    full_append = ""
+    if append_system_prompt:
+        full_append = append_system_prompt
+    if context_section:
+        full_append = f"{full_append}\n\n{context_section}" if full_append else context_section
+
     # Create agent
     agent = AgentLoop(
         registry,
         system_prompt=system_prompt,
-        append_system_prompt=append_system_prompt,
+        append_system_prompt=full_append if full_append else None,
     )
 
     # Handle session resume/continue
@@ -477,11 +580,23 @@ def main(
     # Join prompt tuple into string
     prompt_text = " ".join(prompt) if prompt else ""
 
+    # Check for piped stdin input
+    if not prompt_text and not sys.stdin.isatty():
+        stdin_input = sys.stdin.read().strip()
+        if stdin_input:
+            prompt_text = stdin_input
+            if not print_mode:
+                print_mode = True  # Force print mode for piped input
+
+    # JSON output implies print mode (non-interactive)
+    if json_output:
+        print_mode = True
+
     if print_mode:
         if not prompt_text:
             print_error("Error: --print requires a prompt")
             sys.exit(1)
-        asyncio.run(run_agent_loop(agent, prompt_text, print_mode=True))
+        asyncio.run(run_agent_loop(agent, prompt_text, print_mode=True, json_output=json_output))
     elif prompt_text:
         asyncio.run(run_interactive_with_prompt(agent, prompt_text, settings, verbose))
     else:
@@ -527,6 +642,12 @@ async def run_interactive_with_prompt(
                     print_input_options()
                     continue
 
+                if user_input.strip().startswith("/help"):
+                    parts = user_input.strip().split(maxsplit=1)
+                    topic = parts[1] if len(parts) > 1 else None
+                    print_help(topic)
+                    continue
+
                 if user_input.strip() == "/reset":
                     agent.reset()
                     print_status("Conversation reset")
@@ -556,6 +677,16 @@ async def run_interactive_with_prompt(
                 if user_input.strip() == "/sessions":
                     sessions = list_sessions()
                     print_sessions_list(sessions)
+                    continue
+
+                if user_input.strip().startswith("/export"):
+                    parts = user_input.strip().split()
+                    format_type = parts[1] if len(parts) > 1 else "markdown"
+                    if format_type == "json":
+                        path = export_to_json(agent.context)
+                    else:
+                        path = export_to_markdown(agent.context)
+                    print_status(f"Exported to: {path}")
                     continue
 
                 console.print()

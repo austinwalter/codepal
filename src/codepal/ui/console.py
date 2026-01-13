@@ -374,3 +374,86 @@ def print_sessions_list(sessions: list[dict[str, Any]]) -> None:
     if len(sessions) > 10:
         console.print(f"\n  [{theme.muted}]... and {len(sessions) - 10} more[/{theme.muted}]")
     console.print()
+
+
+def print_help(topic: str | None = None) -> None:
+    """Print help information.
+
+    Args:
+        topic: Optional topic (tools, commands, or None for general)
+    """
+    if topic == "tools":
+        print_help_tools()
+    elif topic == "commands":
+        print_help_commands()
+    else:
+        print_help_general()
+
+
+def print_help_general() -> None:
+    """Print general help information."""
+    theme = get_current_theme()
+    console.print(f"\n[bold {theme.primary}]Codepal Help[/bold {theme.primary}]\n")
+
+    console.print(f"[bold]Usage:[/bold]")
+    console.print(f"  codepal                     Interactive mode")
+    console.print(f"  codepal \"prompt\"            Start with a prompt")
+    console.print(f"  codepal -p \"prompt\"         Print response and exit")
+    console.print(f"  echo \"prompt\" | codepal     Pipe input")
+    console.print()
+
+    console.print(f"[bold]Topics:[/bold]")
+    console.print(f"  [{theme.accent}]/help commands[/{theme.accent}]   Available session commands")
+    console.print(f"  [{theme.accent}]/help tools[/{theme.accent}]      Available tools")
+    console.print()
+
+    console.print(f"[bold]Options:[/bold]")
+    console.print(f"  --model <name>       Model to use (sonnet, opus, haiku)")
+    console.print(f"  --thinking           Enable extended thinking")
+    console.print(f"  --json               Output as JSON")
+    console.print(f"  --max-cost <usd>     Stop when cost exceeds limit")
+    console.print(f"  --context <file>     Include file in context")
+    console.print(f"  --dry-run            Preview without executing")
+    console.print(f"  --continue           Resume last session")
+    console.print()
+
+
+def print_help_commands() -> None:
+    """Print available session commands."""
+    theme = get_current_theme()
+    console.print(f"\n[bold {theme.primary}]Session Commands[/bold {theme.primary}]\n")
+
+    commands = [
+        ("/help [topic]", "Show help (topics: tools, commands)"),
+        ("/save [name]", "Save current session"),
+        ("/load <id>", "Load a saved session"),
+        ("/sessions", "List all saved sessions"),
+        ("/export [format]", "Export conversation (markdown, json)"),
+        ("/reset", "Clear conversation history"),
+        ("exit", "Exit the program"),
+    ]
+
+    for cmd, desc in commands:
+        console.print(f"  [{theme.accent}]{cmd:<18}[/{theme.accent}] {desc}")
+    console.print()
+
+
+def print_help_tools() -> None:
+    """Print available tools."""
+    theme = get_current_theme()
+    console.print(f"\n[bold {theme.primary}]Available Tools[/bold {theme.primary}]\n")
+
+    tools = [
+        ("Read", "Read file contents", "Read(file_path=\"src/main.py\")"),
+        ("Write", "Create or replace files", "Write(file_path=\"new.py\", content=\"...\")"),
+        ("Edit", "Edit files with search/replace", "Edit(file_path=\"...\", old_string=\"...\", new_string=\"...\")"),
+        ("Glob", "Find files by pattern", "Glob(pattern=\"**/*.py\")"),
+        ("Grep", "Search file contents", "Grep(pattern=\"TODO\", path=\"src/\")"),
+        ("Bash", "Execute shell commands", "Bash(command=\"ls -la\")"),
+    ]
+
+    for name, desc, example in tools:
+        console.print(f"  [bold {theme.accent}]{name}[/bold {theme.accent}]")
+        console.print(f"    {desc}")
+        console.print(f"    [{theme.muted}]{example}[/{theme.muted}]")
+        console.print()

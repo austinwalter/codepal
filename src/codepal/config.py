@@ -28,6 +28,12 @@ class Settings(BaseSettings):
     summarize_threshold: int = Field(default=50000)
     summarize_keep_recent: int = Field(default=4)
 
+    # Cost management
+    max_cost: float | None = Field(default=None)
+
+    # Dry run mode
+    dry_run: bool = Field(default=False)
+
     model_config = {
         "env_prefix": "CLAUDE_AGENT_",
         "env_file": ".env",
