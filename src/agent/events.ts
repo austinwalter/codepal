@@ -77,6 +77,30 @@ export interface DoneEvent {
   stopReason: StopReason;
 }
 
+export interface UserQuestionOption {
+  label: string;
+  description?: string;
+}
+
+export interface UserQuestion {
+  question: string;
+  header: string;
+  options: UserQuestionOption[];
+  multiSelect: boolean;
+}
+
+export interface UserQuestionEvent {
+  type: "user_question";
+  id: string;
+  questions: UserQuestion[];
+}
+
+export interface UserQuestionAnsweredEvent {
+  type: "user_question_answered";
+  id: string;
+  answers: Record<string, string[]>;
+}
+
 export type AgentEvent =
   | ThinkingEvent
   | ThinkingStartEvent
@@ -90,4 +114,6 @@ export type AgentEvent =
   | SummarizingEvent
   | SummarizedEvent
   | ErrorEvent
-  | DoneEvent;
+  | DoneEvent
+  | UserQuestionEvent
+  | UserQuestionAnsweredEvent;

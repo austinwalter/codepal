@@ -9,6 +9,8 @@ import type { ToolRegistry } from "../tools/registry.ts";
 import type { Settings } from "../config/settings.ts";
 import { buildSystemPrompt } from "./prompts.ts";
 import { summarizeContext, shouldSummarize } from "../summarizer/index.ts";
+import { AskUserQuestionTool } from "../tools/ask-user-question.ts";
+import { createPendingQuestion } from "./question-channel.ts";
 
 export interface AgentLoopOptions {
   systemPrompt?: string;
@@ -206,11 +208,46 @@ export class AgentLoop {
         // Execute tools
         const toolResults: ContentBlock[] = [];
         for (const toolUse of toolUses) {
-          const result = await this.tools.execute(
+          let result = await this.tools.execute(
             toolUse.name,
             toolUse.input,
             this.settings.dryRun
           );
+
+          // Check if tool is waiting for user input (AskUserQuestion)
+          if (AskUserQuestionTool.isWaitingForInput(result)) {
+            const { questionId, questions } = result.metadata;
+
+            // Create the pending question promise
+            const answerPromise = createPendingQuestion(questionId, questions);
+
+            // Yield the question event
+            yield {
+              type: "user_question",
+              id: questionId,
+              questions,
+            };
+
+            // Wait for user to answer
+            try {
+              const answers = await answerPromise;
+
+              // Yield the answered event
+              yield {
+                type: "user_question_answered",
+                id: questionId,
+                answers,
+              };
+
+              // Replace result with the actual answered result
+              result = AskUserQuestionTool.createAnsweredResult(questions, answers);
+            } catch (err) {
+              result = {
+                content: `Error: Question cancelled - ${err}`,
+                isError: true,
+              };
+            }
+          }
 
           // For events, stringify non-string content for display
           const displayContent =

@@ -8,6 +8,7 @@ import type { Settings } from "../config/settings.ts";
 import { AgentLoop } from "../agent/loop.ts";
 import { createDefaultRegistry } from "../tools/registry.ts";
 import { ConversationContext } from "../agent/context.ts";
+import { submitQuestionAnswer, cancelQuestion } from "../agent/question-channel.ts";
 
 interface UseAgentOptions {
   initialContext?: ConversationContext;
@@ -21,6 +22,8 @@ interface UseAgentReturn {
   reset: () => void;
   cancel: () => void;
   loadContext: (context: ConversationContext) => void;
+  submitAnswer: (questionId: string, answers: Record<string, string[]>) => void;
+  cancelPendingQuestion: (questionId: string) => void;
 }
 
 export function useAgent(settings: Settings, options?: UseAgentOptions): UseAgentReturn {
@@ -79,6 +82,14 @@ export function useAgent(settings: Settings, options?: UseAgentOptions): UseAgen
     }
   }, []);
 
+  const submitAnswer = useCallback((questionId: string, answers: Record<string, string[]>) => {
+    submitQuestionAnswer(questionId, answers);
+  }, []);
+
+  const cancelPendingQuestion = useCallback((questionId: string) => {
+    cancelQuestion(questionId);
+  }, []);
+
   return {
     context: agentRef.current?.context ?? null,
     isRunning,
@@ -87,5 +98,7 @@ export function useAgent(settings: Settings, options?: UseAgentOptions): UseAgen
     reset,
     cancel,
     loadContext,
+    submitAnswer,
+    cancelPendingQuestion,
   };
 }

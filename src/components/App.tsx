@@ -6,6 +6,7 @@ import React, { useState, useEffect } from "react";
 import { Box, Text, useApp, useInput } from "ink";
 import { Welcome } from "./Welcome.tsx";
 import { UserInput } from "./UserInput.tsx";
+import { UserQuestion } from "./UserQuestion.tsx";
 import { StreamingText } from "./StreamingText.tsx";
 import { ThinkingIndicator } from "./ThinkingIndicator.tsx";
 import { ToolUse } from "./ToolUse.tsx";
@@ -17,7 +18,7 @@ import { useAgent } from "../hooks/useAgent.ts";
 import { useStreaming } from "../hooks/useStreaming.ts";
 import type { Settings } from "../config/settings.ts";
 import type { Theme } from "../config/themes.ts";
-import type { AgentEvent } from "../agent/events.ts";
+import type { AgentEvent, UserQuestion as UserQuestionType, UserQuestionEvent } from "../agent/events.ts";
 import { saveSession, listSessions, loadSession } from "../session/manager.ts";
 import { exportToMarkdown, exportToJson } from "../session/export.ts";
 import type { ConversationContext } from "../agent/context.ts";
@@ -46,8 +47,9 @@ export function App({ settings, theme, initialPrompt, printMode, initialContext,
   const [showHelp, setShowHelp] = useState(false);
   const [messages, setMessages] = useState<MessageDisplay[]>([]);
 
-  const { context, isRunning, events, sendMessage, reset, cancel, loadContext } =
+  const { context, isRunning, events, sendMessage, reset, cancel, loadContext, submitAnswer, cancelPendingQuestion } =
     useAgent(settings, { initialContext });
+  const [pendingQuestion, setPendingQuestion] = useState<UserQuestionEvent | null>(null);
   const { currentText, isThinking, isStreaming, lastUsage } =
     useStreaming(events);
 
@@ -92,6 +94,12 @@ export function App({ settings, theme, initialPrompt, printMode, initialContext,
           },
         ]);
         break;
+      case "user_question":
+        setPendingQuestion(latestEvent as UserQuestionEvent);
+        break;
+      case "user_question_answered":
+        setPendingQuestion(null);
+        break;
     }
   }, [events]);
 
@@ -119,6 +127,15 @@ export function App({ settings, theme, initialPrompt, printMode, initialContext,
       setShowHelp((prev) => !prev);
     }
   });
+
+  const handleQuestionSubmit = (questionId: string, answers: Record<string, string[]>) => {
+    submitAnswer(questionId, answers);
+  };
+
+  const handleQuestionCancel = (questionId: string) => {
+    cancelPendingQuestion(questionId);
+    setPendingQuestion(null);
+  };
 
   const handleSubmit = async (value: string) => {
     // Handle slash commands
@@ -342,12 +359,22 @@ export function App({ settings, theme, initialPrompt, printMode, initialContext,
         />
       )}
 
-      {/* Input */}
-      <UserInput
-        theme={theme}
-        onSubmit={handleSubmit}
-        disabled={isRunning}
-      />
+      {/* Input or Question */}
+      {pendingQuestion ? (
+        <UserQuestion
+          theme={theme}
+          questionId={pendingQuestion.id}
+          questions={pendingQuestion.questions}
+          onSubmit={handleQuestionSubmit}
+          onCancel={handleQuestionCancel}
+        />
+      ) : (
+        <UserInput
+          theme={theme}
+          onSubmit={handleSubmit}
+          disabled={isRunning}
+        />
+      )}
     </Box>
   );
 }

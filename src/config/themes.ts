@@ -14,6 +14,8 @@ export interface Theme {
   error: string;
   /** Warning color */
   warning: string;
+  /** Success color */
+  success: string;
   /** Muted/dim color */
   muted: string;
   /** Code highlighting theme for syntax */
@@ -24,6 +26,7 @@ export interface Theme {
     assistant: string;
     result: string;
     thinking: string;
+    question: string;
   };
 }
 
@@ -35,6 +38,7 @@ export const THEMES: Record<string, Theme> = {
     accent: "cyan",
     error: "red",
     warning: "yellow",
+    success: "green",
     muted: "gray",
     codeTheme: "monokai",
     symbols: {
@@ -42,6 +46,7 @@ export const THEMES: Record<string, Theme> = {
       assistant: "⏺",
       result: "⎿",
       thinking: "✻",
+      question: "?",
     },
   },
   dark: {
@@ -51,6 +56,7 @@ export const THEMES: Record<string, Theme> = {
     accent: "cyanBright",
     error: "redBright",
     warning: "yellowBright",
+    success: "greenBright",
     muted: "gray",
     codeTheme: "dracula",
     symbols: {
@@ -58,6 +64,7 @@ export const THEMES: Record<string, Theme> = {
       assistant: "⏺",
       result: "⎿",
       thinking: "✻",
+      question: "?",
     },
   },
   light: {
@@ -67,6 +74,7 @@ export const THEMES: Record<string, Theme> = {
     accent: "cyan",
     error: "red",
     warning: "yellow",
+    success: "green",
     muted: "blackBright",
     codeTheme: "friendly",
     symbols: {
@@ -74,6 +82,7 @@ export const THEMES: Record<string, Theme> = {
       assistant: "⏺",
       result: "⎿",
       thinking: "✻",
+      question: "?",
     },
   },
   minimal: {
@@ -83,6 +92,7 @@ export const THEMES: Record<string, Theme> = {
     accent: "white",
     error: "red",
     warning: "yellow",
+    success: "green",
     muted: "gray",
     codeTheme: "bw",
     symbols: {
@@ -90,6 +100,7 @@ export const THEMES: Record<string, Theme> = {
       assistant: "*",
       result: "-",
       thinking: "~",
+      question: "?",
     },
   },
 };
