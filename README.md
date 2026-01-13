@@ -1,6 +1,6 @@
 # Codepal
 
-A CLI-based AI coding agent powered by Claude. Implements a ReAct (Reasoning + Acting) loop that can read, write, edit files, search codebases, and execute shell commands.
+A CLI-based AI coding agent. Implements a ReAct (Reasoning + Acting) loop that can read, write, edit files, search codebases, and execute shell commands.
 
 ## Features
 
@@ -14,6 +14,15 @@ A CLI-based AI coding agent powered by Claude. Implements a ReAct (Reasoning + A
 - **Token Tracking** - Monitor token usage and estimated costs
 - **Rich UI** - Color themes, syntax highlighting, tree views, and markdown rendering
 - **Auto-Summarization** - Automatically condense long conversations
+
+## Roadmap
+
+See [FEATURES.md](FEATURES.md) for the full feature roadmap. Planned features include:
+- **Task Tool** - Spawn sub-agents for complex, multi-step tasks
+- **TodoWrite** - Built-in task tracking and progress display
+- **Hooks System** - Pre/post tool execution hooks
+- **Skills & Plugins** - Extensibility via plugins with commands, agents, and MCP servers
+- **Multi-Provider** - AWS Bedrock, Google Vertex AI, Azure OpenAI support
 
 ## Installation
 
@@ -130,6 +139,40 @@ bun test
 # Type check
 bun run typecheck
 ```
+
+### Adding New Features
+
+1. **Research** - Check `reference/` for implementation patterns
+2. **Design** - Consider how it integrates with existing features
+3. **Implement** - Follow existing code patterns in `src/`
+4. **Test** - Add tests with `bun test`
+5. **Document** - Update FEATURES.md and ARCHITECTURE.md if needed
+
+### Reference Materials
+
+The `reference/` directory contains analysis of Claude Code v2.1.6:
+- `DEPENDENCIES.md` - Full dependency list with versions
+- `TOOL_EXECUTION.md` - Tool execution architecture
+- `data/plugins/` - Plugin system examples
+- `data.json` - Configuration structure
+
+## Documentation
+
+| Document | Purpose |
+|----------|---------|
+| [PLAN.md](PLAN.md) | Project instructions loaded into system prompt |
+| [FEATURES.md](FEATURES.md) | Feature checklist and roadmap |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Implementation details and refactoring plans |
+
+### PLAN.md
+
+`PLAN.md` is a project-specific instructions file that gets automatically loaded into the system prompt when working in this directory. It defines:
+
+- Coding conventions and patterns
+- Testing requirements and commands
+- Project-specific rules
+- Important files and architecture decisions
+- Development phases and priorities
 
 ## Requirements
 

@@ -1,6 +1,6 @@
 # Codepal Features
 
-> **LLM Agnostic**: Codepal is designed to work with any LLM that supports tool use - cloud APIs (Anthropic, OpenAI, Google) or local models (Ollama, llama.cpp, vLLM).
+> **Goal**: A fully-featured AI coding agent with tools, sub-agents, hooks, plugins, and multi-provider support.
 
 ## Done
 
@@ -70,24 +70,66 @@
 ## To Do
 
 ### Tools
-- [ ] **WebFetch** - Fetch and process web pages
-- [ ] **WebSearch** - Search the web
-- [ ] **NotebookEdit** - Edit Jupyter notebooks
+- [ ] **WebFetch** - Fetch and process web pages with AI summarization
+- [ ] **WebSearch** - Search the web with up-to-date information
+- [ ] **NotebookEdit** - Edit Jupyter notebooks (.ipynb) cell by cell
 - [ ] **Task** - Spawn sub-agents for complex tasks
   - Delegate specialized work to focused sub-agents
   - Each sub-agent has its own system prompt optimized for the task
-  - Support for different models per sub-agent (haiku for simple, sonnet for complex)
-  - Agent types: Explore (codebase search), Plan (architecture), Bash (commands)
+  - Support for different models per sub-agent (haiku for simple, opus for complex)
+  - Agent types: Explore (fast codebase search), Plan (architecture), Bash (commands), general-purpose
+  - Run agents in background with `run_in_background` parameter
+  - Resume agents with `resume` parameter
 - [ ] **TodoWrite** - Track task progress
-- [ ] Image/vision support in Read tool
+  - Task states: pending, in_progress, completed
+  - `content` and `activeForm` fields for task descriptions
+  - Visual progress display during execution
+- [ ] **AskUserQuestion** - Interactive question dialogs
+  - Multi-select support
+  - 2-4 options per question
+  - User can always provide custom "Other" input
+- [ ] **LSP** - Language Server Protocol integration
+  - Go-to-definition, find references, hover documentation
+  - Supports multiple language servers
+- [ ] **KillShell** - Kill running background shell processes
+- [ ] **TaskOutput** - Retrieve output from background tasks
+- [ ] Image/vision support in Read tool (via sharp 0.33.5)
+  - Automatic resizing for large images
+  - Support PNG, JPG, GIF, WebP formats
+- [ ] PDF support in Read tool
 
 ### Sub-Agents (via Task tool)
-- [ ] **code-reviewer** - Review code for bugs, security issues, style violations with confidence scoring
+- [ ] **code-reviewer** - Review code for bugs, security issues, style violations
+  - Confidence scoring (0-100, only report ≥80)
+  - CLAUDE.md compliance checking
+  - File:line references for issues
 - [ ] **code-architect** - Design feature architectures by analyzing existing codebase patterns
+  - Multiple approach generation (minimal, clean, pragmatic)
+  - Trade-off analysis
+  - Implementation roadmaps
+- [ ] **code-explorer** - Deep codebase analysis for understanding features
+  - Entry point tracing
+  - Data flow analysis
+  - Key component identification
 - [ ] **code-simplifier** - Suggest ways to simplify complex/verbose code
+  - Preserve functionality while improving structure
+  - Reduce unnecessary complexity and nesting
 - [ ] **silent-failure-hunter** - Audit error handling for hidden failures
-- [ ] **test-generator** - Generate unit tests for code
-- [ ] **doc-generator** - Generate documentation from code
+  - Silent catch block detection
+  - Missing error logging
+  - Inappropriate fallback behavior
+- [ ] **pr-test-analyzer** - Analyze test coverage quality
+  - Behavioral vs line coverage analysis
+  - Critical gap identification
+  - Edge case coverage
+- [ ] **comment-analyzer** - Check comment accuracy and documentation
+  - Comment rot detection
+  - Misleading documentation
+  - Technical debt identification
+- [ ] **type-design-analyzer** - Evaluate type design quality
+  - Encapsulation rating
+  - Invariant expression rating
+  - Type usefulness rating
 
 ### Git Integration
 - [ ] Git status awareness in system prompt
@@ -103,66 +145,147 @@
 
 ### CLI
 - [x] `/help` command with detailed usage
-- [ ] `/compact` - Toggle compact output mode
-- [ ] `/model` - Switch models mid-session
-- [ ] `/cost` - Show token usage and cost
-- [ ] `/history` - Show conversation history
-- [ ] `/undo` - Undo last action
+- [ ] `/compact` - Manual context compaction
+- [ ] `/model` - Switch models mid-session with validation
+- [ ] `/cost` or `/usage` - Show token usage, cost, and limits
+- [ ] `/context` - Visualize current context and token usage
+- [ ] `/stats` - Session statistics and usage graphs
+- [ ] `/permissions` - Manage tool permission rules
+- [ ] `/mcp` - MCP server management
+- [ ] `/plugins` - Plugin discovery and management
+- [ ] `/config` or `/settings` - Configuration management
 - [x] `/export` - Export conversation to markdown/JSON
-- [ ] Keyboard shortcuts (ctrl+c handling improvements)
+- [ ] Keyboard shortcuts
+  - Ctrl+C - Cancel current operation
+  - Ctrl+D - Exit
+  - Ctrl+L - Clear screen
+  - Ctrl+R - History search
+  - Ctrl+O - Transcript mode
+  - Ctrl+B - Background running task
+  - Ctrl+G - Edit prompt in external editor
+  - Tab - Auto-complete / toggle thinking
+  - Shift+Tab - Toggle auto-accept edits
 - [x] `?` for shortcuts - Show available keyboard shortcuts
-  - Display help overlay when `?` is pressed at empty prompt
-  - Show keybindings: Ctrl+C (cancel), Ctrl+D (exit), Ctrl+L (clear), Up/Down (history)
-  - List available slash commands with brief descriptions
 - [x] Cost limits (`--max-cost`) - Set max spend per session
 - [x] Dry run mode (`--dry-run`) - Preview changes without executing
 - [x] Piping/stdin support - `echo "fix bugs" | codepal`
 - [x] JSON output mode (`--json`) - For scripting
 - [x] Context files (`--context file1.ts`) - Auto-include specific files
+- [ ] `--add-dir` - Add additional working directories
+- [ ] `--mcp-config` - Load MCP server configuration
+- [ ] `--plugin-dir` - Load plugins from directory
+- [ ] `--agent` - Use specific agent configuration
+- [ ] `--tools` - Restrict available tools
 
 ### UI
 - [ ] Collapsible output sections
+- [ ] Clickable file paths (OSC 8 hyperlinks)
+- [ ] Clickable image references
+- [ ] Word-level diff display
+- [ ] Spinner with token counter and elapsed time
+- [ ] Progress bars for long operations
+- [ ] Agent color coding
+- [ ] Theme picker with syntax highlighting toggle
+- [ ] Status line customization
+- [ ] IME support for CJK input
 
 ### Project Configuration
-- [ ] **CLAUDE.md / CODEPAL.md support** - Project-specific instructions loaded into system prompt
+- [ ] **Project instructions file support** (e.g., PLAN.md, CLAUDE.md, CODEPAL.md)
+  - Automatically loaded into system prompt when working in that directory
   - Define coding conventions, patterns, and rules
-  - Specify testing requirements
-  - Document project-specific commands
-- [ ] Project-specific configuration (`.codepal.toml`)
-- [ ] Project memory - Persistent notes/context per project directory
+  - Specify testing requirements and commands
+  - Document project-specific rules and preferences
+  - List important files and architecture decisions
+  - @-mention file imports (`@path/to/file.md`)
+- [ ] `.claude/rules/` directory support
+- [ ] `.claude/settings.json` for project-specific settings
+- [ ] `.claude/commands/` for custom slash commands
+- [ ] `.claude/agents/` for custom agents
+- [ ] `.claude/skills/` for custom skills
+- [ ] `/memory` command for editing project memory
+- [ ] Project trust dialog for sensitive operations
 
 ### Advanced
-- [ ] MCP (Model Context Protocol) server support
-- [ ] **Hooks system** (pre/post tool execution)
-  - `PreToolUse` - Run before tool execution (validation, logging)
+- [ ] **MCP (Model Context Protocol) server support**
+  - Server types: stdio (local), SSE (hosted), HTTP (REST), WebSocket
+  - OAuth support for authenticated services
+  - Environment variable expansion in configs
+  - Tool namespacing: `mcp__servername__toolname`
+- [ ] **Hooks system** (event-driven automation)
+  - `PreToolUse` - Run before tool execution (validation, modification)
   - `PostToolUse` - Run after tool execution (cleanup, notifications)
   - `SessionStart` - Run when session begins
+  - `SessionEnd` - Run when session ends
   - `Stop` - Run when agent completes
-- [ ] **Skills system** - Loadable skills for specialized tasks
-  - Skills are markdown files with instructions + tool access
-  - Can be bundled, user-defined, or project-specific
-  - Invoked via `/skill-name` commands
-- [ ] **Plugins system** - Marketplace for extensions
-  - Install plugins from official or custom marketplaces
-  - Plugins can provide: agents, skills, hooks, commands, MCP servers
-- [ ] Plan mode for complex tasks
-- [ ] Multiple concurrent agents
-- [ ] Custom tool plugins
-- [ ] Multi-model routing - Use Haiku for simple tasks, Sonnet/Opus for complex
+  - `SubagentStop` - Run when subagent completes
+  - `UserPromptSubmit` - Run when user submits prompt
+  - `PreCompact` - Run before context compaction
+  - `PermissionRequest` - Run on permission prompts
+  - `Notification` - Run on notifications
+  - Hook types: command (shell), prompt (LLM-based)
+  - Hook output: allow/deny/ask with optional input modification
+- [ ] **Skills system** - Auto-activating capabilities
+  - Skills are directories with SKILL.md files
+  - Progressive disclosure: metadata → SKILL.md → references/examples
+  - Auto-triggered based on description matching
+  - Version and dependency tracking
+- [ ] **Plugins system** - Extensibility platform
+  - Plugin directory structure with .claude-plugin/plugin.json manifest
+  - Component types: commands, agents, skills, hooks
+  - Auto-discovery of components in standard directories
+  - ${CLAUDE_PLUGIN_ROOT} for portable paths
+  - Marketplace support for plugin distribution
+- [ ] **Plan mode** for complex tasks
+  - EnterPlanMode / ExitPlanMode tools
+  - Plan file persistence
+  - Permission requests in plan
+- [ ] Background agents and tasks
+  - Run agents asynchronously
+  - Ctrl+B to background running tasks
+  - TaskOutput to retrieve results
+- [ ] Multi-model routing
+  - Use Haiku for simple tasks (fast, cheap)
+  - Use Sonnet for balanced tasks
+  - Use Opus for complex reasoning
+  - Per-agent model configuration
 - [ ] Rate limit handling - Automatic retry with backoff
-- [ ] File watching - React to file changes automatically
+- [ ] Sandboxed bash execution - Network restrictions, command validation
 
 ### LLM Providers
 - [ ] **Provider abstraction layer** - Unified interface for different LLM backends
+- [ ] **AWS Bedrock provider** - Claude models via AWS
+  - @aws-sdk/client-bedrock-runtime
+  - AWS credential chain support
+  - Cross-region inference
+- [ ] **Google Vertex AI provider** - Claude models via Google Cloud
+  - google-auth-library
+  - Project/location configuration
+- [ ] **Azure OpenAI provider** - OpenAI models via Azure
+  - @azure/identity for authentication
 - [ ] **OpenAI provider** - GPT-4, GPT-4 Turbo support
 - [ ] **Ollama provider** - Local models (Llama, Mistral, CodeLlama, etc.)
-- [ ] **OpenRouter provider** - Multi-provider gateway
 - [ ] **Custom endpoint** - Any OpenAI-compatible API (`--api-base`)
-- [ ] **Provider auto-detection** - Based on API key format or config
 
 ### Quality of Life
-- [ ] Auto-complete for file paths
-- [ ] Fuzzy file search
+- [ ] Auto-complete for file paths with Tab
+- [ ] Fuzzy file search with @ mentions
 - [ ] Recent files tracking
-- [ ] Clipboard integration
+- [ ] Clipboard integration (Ctrl+V for images)
 - [ ] Screenshot support
+- [ ] Vim mode with full motion support
+  - Movement: h, j, k, l, w, b, e, 0, $, ^
+  - Operators: d, c, y with yy/Y
+  - Text objects: iw, aw, i", a", i(, a(, etc.
+  - f/F/t/T motions with ; and , repeat
+  - >> and << for indent/dedent
+- [ ] Ctrl+R history search (like bash/zsh)
+- [ ] Named sessions with /rename
+- [ ] @-mention files, directories, and MCP resources
+- [ ] Image paste with dimension metadata
+- [ ] Message queuing while agent works
+- [ ] Real-time steering during execution
+- [ ] Transcript mode (Ctrl+O) for reviewing output
+- [ ] /rewind to undo code changes
+- [ ] /terminal-setup for common terminals
+- [ ] Shift+Tab for auto-accept edits mode toggle
+- [ ] Alt+P to switch models mid-prompt
