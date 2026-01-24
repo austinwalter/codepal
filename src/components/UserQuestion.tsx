@@ -2,11 +2,14 @@
  * User question component for interactive prompts.
  */
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Box, Text, useInput } from "ink";
 import TextInput from "ink-text-input";
 import type { Theme } from "../config/themes.ts";
 import type { UserQuestion as UserQuestionType } from "../agent/events.ts";
+import { logger } from "../utils/logger.ts";
+
+const log = logger.child("UserQuestion");
 
 interface UserQuestionProps {
   theme: Theme;
@@ -36,8 +39,17 @@ export function UserQuestion({
   // Track if we're editing "Other" text
   const [editingOther, setEditingOther] = useState(false);
 
+  // Track mount/unmount for debugging
+  useEffect(() => {
+    log.debug("Mounted", { questionId, questionCount: questions.length });
+    return () => {
+      log.debug("Unmounting", { questionId });
+    };
+  }, [questionId]);
+
   // Guard against empty questions array
   if (questions.length === 0) {
+    log.warn("Empty questions array");
     return null;
   }
 

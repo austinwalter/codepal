@@ -11,6 +11,9 @@ import { buildSystemPrompt } from "./prompts.ts";
 import { summarizeContext, shouldSummarize } from "../summarizer/index.ts";
 import { AskUserQuestionTool } from "../tools/ask-user-question.ts";
 import { createPendingQuestion } from "./question-channel.ts";
+import { logger } from "../utils/logger.ts";
+
+const log = logger.child("agent");
 
 export interface AgentLoopOptions {
   systemPrompt?: string;
@@ -59,6 +62,7 @@ export class AgentLoop {
    * Yields events as they occur.
    */
   async *run(userMessage: string): AsyncGenerator<AgentEvent, void, unknown> {
+    log.debug("Starting agent run", { messageLength: userMessage.length });
     this.context.addUserMessage(userMessage);
 
     for (
@@ -66,6 +70,7 @@ export class AgentLoop {
       iteration < this.settings.maxIterations;
       iteration++
     ) {
+      log.debug(`Iteration ${iteration + 1}/${this.settings.maxIterations}`);
       yield { type: "thinking", status: "start" };
 
       // Build API parameters
@@ -206,13 +211,26 @@ export class AgentLoop {
         }
 
         // Execute tools
+        log.debug(`Executing ${toolUses.length} tool(s)`, {
+          tools: toolUses.map(t => t.name),
+        });
+
         const toolResults: ContentBlock[] = [];
         for (const toolUse of toolUses) {
+          const startTime = performance.now();
+          log.debug(`Tool: ${toolUse.name}`, { input: toolUse.input });
+
           let result = await this.tools.execute(
             toolUse.name,
             toolUse.input,
             this.settings.dryRun
           );
+
+          const duration = performance.now() - startTime;
+          log.debug(`Tool completed: ${toolUse.name}`, {
+            durationMs: duration.toFixed(2),
+            isError: result.isError,
+          });
 
           // Check if tool is waiting for user input (AskUserQuestion)
           if (AskUserQuestionTool.isWaitingForInput(result)) {
@@ -297,12 +315,17 @@ export class AgentLoop {
           }
         }
       } catch (error) {
+        log.error("Agent loop error", {
+          error: error instanceof Error ? error.message : String(error),
+          stack: error instanceof Error ? error.stack : undefined,
+        });
         yield { type: "thinking", status: "stop" };
         yield { type: "error", message: `API error: ${error}` };
         return;
       }
     }
 
+    log.warn("Max iterations reached", { maxIterations: this.settings.maxIterations });
     yield { type: "done", stopReason: "max_iterations" };
   }
 

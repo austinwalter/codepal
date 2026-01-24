@@ -66,8 +66,33 @@ export function Help({ theme }: HelpProps) {
           <Text color={theme.muted}>   Export conversation</Text>
         </Text>
         <Text>
+          <Text dimColor>/debug</Text>
+          <Text color={theme.muted}>    Toggle debug panel (--debug mode)</Text>
+        </Text>
+        <Text>
           <Text dimColor>exit</Text>
           <Text color={theme.muted}>      Exit codepal</Text>
+        </Text>
+      </Box>
+
+      <Box marginTop={1} marginBottom={1}>
+        <Text color={theme.muted} bold>
+          Debug Mode (--debug)
+        </Text>
+      </Box>
+
+      <Box marginLeft={2} flexDirection="column">
+        <Text>
+          <Text dimColor>`</Text>
+          <Text color={theme.muted}>         Toggle debug panel</Text>
+        </Text>
+        <Text>
+          <Text dimColor>d/i/w/e</Text>
+          <Text color={theme.muted}>   Filter by level (debug/info/warn/error)</Text>
+        </Text>
+        <Text>
+          <Text dimColor>c</Text>
+          <Text color={theme.muted}>         Clear debug logs</Text>
         </Text>
       </Box>
     </Box>

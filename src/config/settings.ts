@@ -55,6 +55,12 @@ export interface Settings {
   // Dry run
   /** Preview changes without executing */
   dryRun: boolean;
+
+  // Debugging
+  /** Enable debug mode */
+  debug: boolean;
+  /** Enable file logging */
+  fileLogging: boolean;
 }
 
 /**
@@ -137,5 +143,7 @@ export function getSettings(overrides: Partial<Settings> = {}): Settings {
     summarizeKeepRecent: overrides.summarizeKeepRecent ?? (Number(process.env.CODEPAL_SUMMARIZE_KEEP_RECENT) || 4),
     maxCost: overrides.maxCost ?? null,
     dryRun: overrides.dryRun ?? false,
+    debug: overrides.debug ?? (process.env.DEBUG === "1" || process.env.DEBUG === "codepal"),
+    fileLogging: overrides.fileLogging ?? (process.env.CODEPAL_FILE_LOGGING === "1"),
   };
 }

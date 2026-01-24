@@ -4,6 +4,9 @@
 
 import { Tool, type ToolResult, type JSONSchema } from "./base.ts";
 import { spawn } from "node:child_process";
+import { logger } from "../utils/logger.ts";
+
+const log = logger.child("bash");
 
 export class BashTool extends Tool {
   readonly name = "Bash";
@@ -47,19 +50,48 @@ export class BashTool extends Tool {
       maxTimeout
     );
 
+    log.debug("Executing command", {
+      command: command.length > 100 ? command.slice(0, 100) + "..." : command,
+      timeoutMs,
+      cwd: process.cwd(),
+    });
+
+    const startTime = performance.now();
+
     return new Promise<ToolResult>((resolve) => {
       try {
         const proc = spawn("bash", ["-c", command], {
           cwd: process.cwd(),
+          // Use 'ignore' for stdin to prevent conflicts with Ink's stdin management
+          stdio: ["ignore", "pipe", "pipe"],
         });
+
+        log.debug("Process spawned", { pid: proc.pid });
 
         let stdout = "";
         let stderr = "";
         let timedOut = false;
 
+        // Progress logging for long-running commands
+        const progressInterval = setInterval(() => {
+          const elapsed = ((performance.now() - startTime) / 1000).toFixed(1);
+          log.debug("Command still running", {
+            pid: proc.pid,
+            elapsedSec: elapsed,
+            stdoutLen: stdout.length,
+            stderrLen: stderr.length,
+          });
+        }, 10000); // Log every 10 seconds
+
         // Set up timeout
         const timer = setTimeout(() => {
           timedOut = true;
+          clearInterval(progressInterval);
+          log.warn("Command timed out", {
+            pid: proc.pid,
+            timeoutMs,
+            command: command.slice(0, 50),
+          });
           proc.kill();
           resolve(
             this.error(`Command timed out after ${(timeoutMs / 1000).toFixed(1)}s`)
@@ -76,7 +108,10 @@ export class BashTool extends Tool {
 
         proc.on("close", (exitCode) => {
           clearTimeout(timer);
+          clearInterval(progressInterval);
           if (timedOut) return;
+
+          const duration = performance.now() - startTime;
 
           // Build output
           const parts: string[] = [];
@@ -97,18 +132,30 @@ export class BashTool extends Tool {
 
           // Check exit code
           if (exitCode !== 0) {
+            log.debug("Command failed", {
+              exitCode,
+              durationMs: duration.toFixed(2),
+              stderrLen: stderr.length,
+            });
             resolve({
               content: `Exit code ${exitCode}\n${output}`,
               isError: true,
               metadata: { exitCode },
             });
           } else {
+            log.debug("Command succeeded", {
+              exitCode,
+              durationMs: duration.toFixed(2),
+              outputLen: output.length,
+            });
             resolve(this.success(output, { exitCode: exitCode ?? 0 }));
           }
         });
 
         proc.on("error", (err) => {
           clearTimeout(timer);
+          clearInterval(progressInterval);
+          log.error("Process error", { error: err.message });
           resolve(this.error(`Executing command: ${err.message}`));
         });
       } catch (err) {

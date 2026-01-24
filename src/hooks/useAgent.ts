@@ -9,6 +9,9 @@ import { AgentLoop } from "../agent/loop.ts";
 import { createDefaultRegistry } from "../tools/registry.ts";
 import { ConversationContext } from "../agent/context.ts";
 import { submitQuestionAnswer, cancelQuestion } from "../agent/question-channel.ts";
+import { logger } from "../utils/logger.ts";
+
+const log = logger.child("useAgent");
 
 interface UseAgentOptions {
   initialContext?: ConversationContext;
@@ -17,6 +20,7 @@ interface UseAgentOptions {
 interface UseAgentReturn {
   context: ConversationContext | null;
   isRunning: boolean;
+  isInitialized: boolean;
   events: AgentEvent[];
   sendMessage: (message: string) => Promise<void>;
   reset: () => void;
@@ -36,6 +40,7 @@ export function useAgent(settings: Settings, options?: UseAgentOptions): UseAgen
   // Initialize agent
   useEffect(() => {
     (async () => {
+      log.debug("Initializing agent...");
       const registry = await createDefaultRegistry({
         bashTimeoutMs: settings.bashTimeoutMs,
       });
@@ -46,12 +51,20 @@ export function useAgent(settings: Settings, options?: UseAgentOptions): UseAgen
         agentRef.current.context = options.initialContext;
       }
 
+      log.debug("Agent initialized");
       setInitialized(true);
     })();
   }, []);
 
   const sendMessage = useCallback(async (message: string) => {
-    if (!agentRef.current || isRunning) return;
+    if (!agentRef.current) {
+      log.warn("sendMessage called before agent initialized");
+      return;
+    }
+    if (isRunning) {
+      log.warn("sendMessage called while already running");
+      return;
+    }
 
     setIsRunning(true);
     cancelRef.current = false;
@@ -93,6 +106,7 @@ export function useAgent(settings: Settings, options?: UseAgentOptions): UseAgen
   return {
     context: agentRef.current?.context ?? null,
     isRunning,
+    isInitialized: initialized,
     events,
     sendMessage,
     reset,

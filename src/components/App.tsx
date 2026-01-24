@@ -14,6 +14,8 @@ import { ToolResult } from "./ToolResult.tsx";
 import { StatusBar } from "./StatusBar.tsx";
 import { Help } from "./Help.tsx";
 import { TodoList } from "./TodoList.tsx";
+import { DebugPanel, DebugIndicator } from "./DebugPanel.tsx";
+import { logger } from "../utils/logger.ts";
 import { useAgent } from "../hooks/useAgent.ts";
 import { useStreaming } from "../hooks/useStreaming.ts";
 import type { Settings } from "../config/settings.ts";
@@ -43,11 +45,17 @@ interface MessageDisplay {
 }
 
 export function App({ settings, theme, initialPrompt, printMode, initialContext, resumedSessionName }: AppProps) {
+  // Log component mount
+  React.useEffect(() => {
+    logger.info("app", "App mounted", { printMode, hasInitialPrompt: !!initialPrompt, debug: settings.debug });
+  }, []);
+
   const { exit } = useApp();
   const [showHelp, setShowHelp] = useState(false);
+  const [showDebug, setShowDebug] = useState(false);
   const [messages, setMessages] = useState<MessageDisplay[]>([]);
 
-  const { context, isRunning, events, sendMessage, reset, cancel, loadContext, submitAnswer, cancelPendingQuestion } =
+  const { context, isRunning, isInitialized, events, sendMessage, reset, cancel, loadContext, submitAnswer, cancelPendingQuestion } =
     useAgent(settings, { initialContext });
   const [pendingQuestion, setPendingQuestion] = useState<UserQuestionEvent | null>(null);
   const { currentText, isThinking, isStreaming, lastUsage } =
@@ -60,73 +68,92 @@ export function App({ settings, theme, initialPrompt, printMode, initialContext,
     }
   }, [resumedSessionName]);
 
+  // Track last processed event index to handle batched updates correctly
+  const lastProcessedIndexRef = React.useRef(-1);
+
   // Process events into message displays
   useEffect(() => {
-    const latestEvent = events[events.length - 1];
-    if (!latestEvent) return;
+    // Process all unprocessed events, not just the latest
+    const startIndex = lastProcessedIndexRef.current + 1;
+    const newEvents = events.slice(startIndex);
 
-    switch (latestEvent.type) {
-      case "text":
-        setMessages((prev) => [
-          ...prev,
-          { type: "assistant", content: latestEvent.content },
-        ]);
-        break;
-      case "tool_use":
-        setMessages((prev) => [
-          ...prev,
-          {
-            type: "tool_use",
-            toolName: latestEvent.name,
-            toolInput: latestEvent.input,
-          },
-        ]);
-        break;
-      case "tool_result":
-        setMessages((prev) => [
-          ...prev,
-          {
-            type: "tool_result",
-            toolName: latestEvent.name,
-            result: latestEvent.result,
-            isError: latestEvent.isError,
-            metadata: latestEvent.metadata,
-          },
-        ]);
-        break;
-      case "user_question":
-        setPendingQuestion(latestEvent as UserQuestionEvent);
-        break;
-      case "user_question_answered":
-        setPendingQuestion(null);
-        break;
+    if (newEvents.length === 0) return;
+
+    // Update the ref before processing to prevent re-processing
+    lastProcessedIndexRef.current = events.length - 1;
+
+    for (const event of newEvents) {
+      switch (event.type) {
+        case "text":
+          setMessages((prev) => [
+            ...prev,
+            { type: "assistant", content: event.content },
+          ]);
+          break;
+        case "tool_use":
+          setMessages((prev) => [
+            ...prev,
+            {
+              type: "tool_use",
+              toolName: event.name,
+              toolInput: event.input,
+            },
+          ]);
+          break;
+        case "tool_result":
+          setMessages((prev) => [
+            ...prev,
+            {
+              type: "tool_result",
+              toolName: event.name,
+              result: event.result,
+              isError: event.isError,
+              metadata: event.metadata,
+            },
+          ]);
+          break;
+        case "user_question":
+          setPendingQuestion(event as UserQuestionEvent);
+          break;
+        case "user_question_answered":
+          setPendingQuestion(null);
+          break;
+      }
     }
   }, [events]);
 
-  // Handle initial prompt
+  // Handle initial prompt - wait for agent to be initialized
   useEffect(() => {
-    if (initialPrompt) {
+    if (initialPrompt && isInitialized) {
+      logger.debug("app", "Sending initial prompt", { promptLen: initialPrompt.length });
       setMessages([{ type: "user", content: initialPrompt }]);
       sendMessage(initialPrompt);
     }
-  }, []);
+  }, [initialPrompt, isInitialized]);
 
-  // Handle keyboard input
-  useInput((input, key) => {
-    if (key.ctrl && input === "c") {
-      if (isRunning) {
-        cancel();
-      } else {
+  // Handle keyboard input (only in interactive mode)
+  useInput(
+    (input, key) => {
+      if (key.ctrl && input === "c") {
+        if (isRunning) {
+          cancel();
+        } else {
+          exit();
+        }
+      }
+      if (key.ctrl && input === "d") {
         exit();
       }
-    }
-    if (key.ctrl && input === "d") {
-      exit();
-    }
-    if (input === "?" && !isRunning) {
-      setShowHelp((prev) => !prev);
-    }
-  });
+      if (input === "?" && !isRunning) {
+        setShowHelp((prev) => !prev);
+      }
+      // Toggle debug panel with backtick (`) when debug mode is enabled
+      if (input === "`" && settings.debug && !isRunning) {
+        setShowDebug((prev) => !prev);
+      }
+    },
+    { isActive: !printMode }
+  );
 
   const handleQuestionSubmit = (questionId: string, answers: Record<string, string[]>) => {
     submitAnswer(questionId, answers);
@@ -160,6 +187,18 @@ export function App({ settings, theme, initialPrompt, printMode, initialContext,
 
     if (value.trim() === "/help") {
       setShowHelp(true);
+      return;
+    }
+
+    if (value.trim() === "/debug") {
+      if (settings.debug) {
+        setShowDebug((prev) => !prev);
+      } else {
+        setMessages((prev) => [
+          ...prev,
+          { type: "assistant", content: "Debug mode not enabled. Start with --debug flag." },
+        ]);
+      }
       return;
     }
 
@@ -269,14 +308,43 @@ export function App({ settings, theme, initialPrompt, printMode, initialContext,
 
   // Print mode - simple output
   if (printMode) {
+    // Find any error events
+    const errorEvent = events.find((e) => e.type === "error");
+    const doneEvent = events.find((e) => e.type === "done");
+
+    // Debug logging for print mode
+    if (settings.debug) {
+      logger.debug("print-mode", "Render state", {
+        eventsCount: events.length,
+        messagesCount: messages.length,
+        isRunning,
+        hasError: !!errorEvent,
+        hasDone: !!doneEvent,
+        currentTextLen: currentText?.length ?? 0,
+      });
+    }
+
     return (
       <Box flexDirection="column">
+        {/* Show streaming text */}
         {currentText && <Text>{currentText}</Text>}
+
+        {/* Show completed messages */}
         {messages
           .filter((m) => m.type === "assistant")
           .map((m, i) => (
             <Text key={i}>{m.content}</Text>
           ))}
+
+        {/* Show errors */}
+        {errorEvent && errorEvent.type === "error" && (
+          <Text color="red">Error: {errorEvent.message}</Text>
+        )}
+
+        {/* Show loading state */}
+        {isRunning && !currentText && !errorEvent && (
+          <Text color="gray">Loading...</Text>
+        )}
       </Box>
     );
   }
@@ -349,14 +417,26 @@ export function App({ settings, theme, initialPrompt, printMode, initialContext,
       {/* Help screen */}
       {showHelp && <Help theme={theme} />}
 
-      {/* Status bar */}
-      {lastUsage && (
-        <StatusBar
+      {/* Debug panel */}
+      {settings.debug && (
+        <DebugPanel
           theme={theme}
-          tokens={lastUsage.tokens}
-          cost={lastUsage.cost}
-          model={settings.model}
+          visible={showDebug}
+          onToggle={() => setShowDebug((prev) => !prev)}
         />
+      )}
+
+      {/* Status bar with debug indicator */}
+      {lastUsage && (
+        <Box>
+          <StatusBar
+            theme={theme}
+            tokens={lastUsage.tokens}
+            cost={lastUsage.cost}
+            model={settings.model}
+          />
+          {settings.debug && <DebugIndicator theme={theme} />}
+        </Box>
       )}
 
       {/* Input or Question */}

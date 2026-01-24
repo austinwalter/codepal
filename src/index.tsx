@@ -12,6 +12,7 @@
 import React from "react";
 import { render } from "ink";
 import { App } from "./components/App.tsx";
+import { ErrorBoundary } from "./components/ErrorBoundary.tsx";
 import { getSettings, resolveModel, saveConfig, getApiKey } from "./config/settings.ts";
 import { getTheme } from "./config/themes.ts";
 import { getLatestSessionId, loadSession } from "./session/manager.ts";
@@ -45,6 +46,11 @@ function parseArgs() {
       options.maxTurns = args[++i];
     } else if (arg === "--dry-run") {
       options.dryRun = true;
+    } else if (arg === "--debug" || arg === "-d") {
+      options.debug = true;
+    } else if (arg === "--log-file") {
+      options.logFile = true;
+      options.debug = true;
     } else if (arg === "--json") {
       options.json = true;
       options.print = true;
@@ -91,6 +97,8 @@ Options:
   --max-cost <usd>                Maximum cost limit
   --max-turns <n>                 Maximum agent iterations
   --dry-run                       Preview changes without executing
+  -d, --debug                     Enable debug logging to stderr
+  --log-file                      Write debug logs to ~/.codepal/debug.log
   --json                          Output as JSON (forces print mode)
   -c, --continue                  Resume most recent session
   --resume <id>                   Resume specific session
@@ -238,7 +246,24 @@ async function main() {
     maxCost: options.maxCost ? Number(options.maxCost) : undefined,
     maxIterations: options.maxTurns ? Number(options.maxTurns) : undefined,
     dryRun: options.dryRun as boolean | undefined,
+    debug: options.debug as boolean | undefined,
+    fileLogging: options.logFile as boolean | undefined,
   });
+
+  // Configure logger based on settings
+  const { logger } = await import("./utils/logger.ts");
+  logger.configure({
+    debug: settings.debug,
+    fileLogging: settings.fileLogging,
+  });
+
+  if (settings.debug) {
+    logger.info("startup", "Codepal starting with debug enabled", {
+      model: settings.model,
+      debug: settings.debug,
+      fileLogging: settings.fileLogging,
+    });
+  }
 
   const theme = getTheme((options.theme as string) ?? settings.theme);
 
@@ -279,17 +304,72 @@ async function main() {
   }
 
   // Render the app
-  render(
-    <App
-      settings={settings}
-      theme={theme}
-      initialPrompt={initialPrompt || undefined}
-      printMode={options.print as boolean}
-      initialContext={initialContext}
-      resumedSessionName={resumedSessionName}
-    />
-  );
+  logger.info("startup", "Rendering app", {
+    printMode: options.print,
+    hasInitialPrompt: !!initialPrompt,
+    initialPromptLen: initialPrompt?.length,
+  });
+
+  try {
+    const { waitUntilExit } = render(
+      <ErrorBoundary>
+        <App
+          settings={settings}
+          theme={theme}
+          initialPrompt={initialPrompt || undefined}
+          printMode={options.print as boolean}
+          initialContext={initialContext}
+          resumedSessionName={resumedSessionName}
+        />
+      </ErrorBoundary>
+    );
+
+    await waitUntilExit();
+  } catch (err) {
+    logger.error("render", "Ink render error", {
+      error: err instanceof Error ? err.message : String(err),
+      stack: err instanceof Error ? err.stack : undefined,
+    });
+
+    // Provide more helpful error message for common issues
+    const errMsg = err instanceof Error ? err.message : String(err);
+    if (errMsg.includes("Only one live display")) {
+      console.error("\n[ERROR] Only one live display may be active at once");
+      console.error("\nThis error typically occurs when:");
+      console.error("  1. Another terminal UI is already running");
+      console.error("  2. A child process is trying to control the terminal");
+      console.error("  3. Multiple Ink render() calls are happening");
+      console.error("\nDebug info:");
+      console.error("  - Check ~/.codepal/debug.log for more details");
+      console.error("  - Run with --debug flag for verbose output");
+      console.error("  - Try running: pkill -f codepal");
+    } else {
+      console.error("Error:", err);
+    }
+    process.exit(1);
+  }
 }
+
+// Global error handlers for better debugging
+process.on("uncaughtException", (err) => {
+  const { logger } = require("./utils/logger.ts");
+  logger.error("uncaught", "Uncaught exception", {
+    error: err.message,
+    stack: err.stack,
+  });
+  console.error("\n[UNCAUGHT EXCEPTION]", err.message);
+  console.error(err.stack);
+  process.exit(1);
+});
+
+process.on("unhandledRejection", (reason, promise) => {
+  const { logger } = require("./utils/logger.ts");
+  logger.error("unhandled", "Unhandled rejection", {
+    reason: reason instanceof Error ? reason.message : String(reason),
+    stack: reason instanceof Error ? reason.stack : undefined,
+  });
+  console.error("\n[UNHANDLED REJECTION]", reason);
+});
 
 main().catch((err) => {
   console.error("Error:", err);

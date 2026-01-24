@@ -2,10 +2,13 @@
  * User input component with prompt and history support.
  */
 
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import { Box, Text, useInput } from "ink";
 import TextInput from "ink-text-input";
 import type { Theme } from "../config/themes.ts";
+import { logger } from "../utils/logger.ts";
+
+const log = logger.child("UserInput");
 
 interface UserInputProps {
   theme: Theme;
@@ -19,34 +22,53 @@ export function UserInput({ theme, onSubmit, disabled }: UserInputProps) {
   const historyIndexRef = useRef(-1);
   const tempInputRef = useRef("");
 
-  // Handle up/down arrow for history
-  useInput((input, key) => {
-    if (disabled) return;
+  // Track mount/unmount for debugging
+  useEffect(() => {
+    log.debug("Mounted", { disabled });
+    return () => {
+      log.debug("Unmounting");
+    };
+  }, []);
 
-    if (key.upArrow && historyRef.current.length > 0) {
-      // Going up in history
-      if (historyIndexRef.current === -1) {
-        // Save current input
-        tempInputRef.current = value;
-        historyIndexRef.current = historyRef.current.length - 1;
-      } else if (historyIndexRef.current > 0) {
-        historyIndexRef.current--;
-      }
-      setValue(historyRef.current[historyIndexRef.current] || "");
-    } else if (key.downArrow) {
-      // Going down in history
-      if (historyIndexRef.current >= 0) {
-        historyIndexRef.current++;
-        if (historyIndexRef.current >= historyRef.current.length) {
-          // Back to current input
-          historyIndexRef.current = -1;
-          setValue(tempInputRef.current);
-        } else {
-          setValue(historyRef.current[historyIndexRef.current] || "");
+  // Track disabled state changes
+  useEffect(() => {
+    log.debug("Disabled state changed", { disabled });
+  }, [disabled]);
+
+  // Check if stdin supports raw mode (TTY)
+  const isRawModeSupported = process.stdin.isTTY ?? false;
+
+  // Handle up/down arrow for history - only if raw mode is supported
+  useInput(
+    (input, key) => {
+      if (disabled) return;
+
+      if (key.upArrow && historyRef.current.length > 0) {
+        // Going up in history
+        if (historyIndexRef.current === -1) {
+          // Save current input
+          tempInputRef.current = value;
+          historyIndexRef.current = historyRef.current.length - 1;
+        } else if (historyIndexRef.current > 0) {
+          historyIndexRef.current--;
+        }
+        setValue(historyRef.current[historyIndexRef.current] || "");
+      } else if (key.downArrow) {
+        // Going down in history
+        if (historyIndexRef.current >= 0) {
+          historyIndexRef.current++;
+          if (historyIndexRef.current >= historyRef.current.length) {
+            // Back to current input
+            historyIndexRef.current = -1;
+            setValue(tempInputRef.current);
+          } else {
+            setValue(historyRef.current[historyIndexRef.current] || "");
+          }
         }
       }
-    }
-  });
+    },
+    { isActive: isRawModeSupported && !disabled }
+  );
 
   const handleSubmit = (input: string) => {
     if (input.trim()) {
@@ -65,6 +87,16 @@ export function UserInput({ theme, onSubmit, disabled }: UserInputProps) {
     }
   };
 
+  // Don't render TextInput if raw mode is not supported (no TTY)
+  // This prevents errors when running in non-interactive environments
+  if (!isRawModeSupported) {
+    return (
+      <Box flexDirection="column" marginTop={1}>
+        <Text color={theme.muted}>(Non-interactive mode - no TTY)</Text>
+      </Box>
+    );
+  }
+
   return (
     <Box flexDirection="column" marginTop={1}>
       <Box>
@@ -82,11 +114,13 @@ export function UserInput({ theme, onSubmit, disabled }: UserInputProps) {
           />
         )}
       </Box>
-      <Box marginLeft={2}>
-        <Text color={theme.muted} dimColor>
-          ? for shortcuts
-        </Text>
-      </Box>
+      {!disabled && (
+        <Box marginLeft={2}>
+          <Text color={theme.muted} dimColor>
+            ? for shortcuts
+          </Text>
+        </Box>
+      )}
     </Box>
   );
 }
