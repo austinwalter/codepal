@@ -2,7 +2,7 @@
  * Tool registry for managing and executing tools.
  */
 
-import type { BaseTool, ToolResult, ToolDefinition } from "./base.ts";
+import type { BaseTool, ToolResult, ToolDefinition, ToolExecuteOptions } from "./base.ts";
 
 export class ToolRegistry {
   private tools: Map<string, BaseTool> = new Map();
@@ -45,9 +45,10 @@ export class ToolRegistry {
   async execute(
     name: string,
     input: Record<string, unknown>,
-    dryRun: boolean = false
+    options?: { dryRun?: boolean; executeOptions?: ToolExecuteOptions }
   ): Promise<ToolResult> {
     const tool = this.tools.get(name);
+    const dryRun = options?.dryRun ?? false;
 
     if (!tool) {
       return {
@@ -69,7 +70,7 @@ export class ToolRegistry {
     }
 
     try {
-      return await tool.execute(input);
+      return await tool.execute(input, options?.executeOptions);
     } catch (error) {
       return {
         content: `Error executing ${name}: ${error}`,

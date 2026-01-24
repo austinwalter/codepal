@@ -51,6 +51,15 @@ export interface ToolResult {
   metadata?: Record<string, unknown>;
 }
 
+/** Callback for streaming tool output */
+export type ToolOutputCallback = (output: string, stream: "stdout" | "stderr") => void;
+
+/** Options passed to tool execution */
+export interface ToolExecuteOptions {
+  /** Callback for streaming output (for tools that support it) */
+  onOutput?: ToolOutputCallback;
+}
+
 export interface ToolDefinition {
   name: string;
   description: string;
@@ -71,7 +80,7 @@ export interface BaseTool {
   /**
    * Execute the tool with the given input parameters.
    */
-  execute(input: Record<string, unknown>): Promise<ToolResult>;
+  execute(input: Record<string, unknown>, options?: ToolExecuteOptions): Promise<ToolResult>;
 
   /**
    * Convert to Anthropic API tool format.
@@ -88,7 +97,7 @@ export abstract class Tool implements BaseTool {
   abstract readonly description: string;
   abstract readonly inputSchema: JSONSchema;
 
-  abstract execute(input: Record<string, unknown>): Promise<ToolResult>;
+  abstract execute(input: Record<string, unknown>, options?: ToolExecuteOptions): Promise<ToolResult>;
 
   toAPIFormat(): ToolDefinition {
     return {

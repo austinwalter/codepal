@@ -11,6 +11,7 @@ import { StreamingText } from "./StreamingText.tsx";
 import { ThinkingIndicator } from "./ThinkingIndicator.tsx";
 import { ToolUse } from "./ToolUse.tsx";
 import { ToolResult } from "./ToolResult.tsx";
+import { ToolOutputAccumulator } from "./ToolOutput.tsx";
 import { StatusBar } from "./StatusBar.tsx";
 import { Help } from "./Help.tsx";
 import { TodoList } from "./TodoList.tsx";
@@ -20,7 +21,7 @@ import { useAgent } from "../hooks/useAgent.ts";
 import { useStreaming } from "../hooks/useStreaming.ts";
 import type { Settings } from "../config/settings.ts";
 import type { Theme } from "../config/themes.ts";
-import type { AgentEvent, UserQuestion as UserQuestionType, UserQuestionEvent } from "../agent/events.ts";
+import type { AgentEvent, UserQuestion as UserQuestionType, UserQuestionEvent, ToolOutputEvent } from "../agent/events.ts";
 import { saveSession, listSessions, loadSession } from "../session/manager.ts";
 import { exportToMarkdown, exportToJson } from "../session/export.ts";
 import type { ConversationContext } from "../agent/context.ts";
@@ -37,11 +38,13 @@ interface AppProps {
 interface MessageDisplay {
   type: "user" | "assistant" | "tool_use" | "tool_result";
   content?: string;
+  toolId?: string;
   toolName?: string;
   toolInput?: Record<string, unknown>;
   result?: string;
   isError?: boolean;
   metadata?: Record<string, unknown>;
+  toolOutputs?: Array<{ output: string; stream: "stdout" | "stderr" }>;
 }
 
 export function App({ settings, theme, initialPrompt, printMode, initialContext, resumedSessionName }: AppProps) {
@@ -54,6 +57,8 @@ export function App({ settings, theme, initialPrompt, printMode, initialContext,
   const [showHelp, setShowHelp] = useState(false);
   const [showDebug, setShowDebug] = useState(false);
   const [messages, setMessages] = useState<MessageDisplay[]>([]);
+  // Accumulated output per tool ID (using ref to avoid state timing issues)
+  const toolOutputsRef = React.useRef<Record<string, Array<{ output: string; stream: "stdout" | "stderr" }>>>({});
 
   const { context, isRunning, isInitialized, events, sendMessage, reset, cancel, loadContext, submitAnswer, cancelPendingQuestion } =
     useAgent(settings, { initialContext });
@@ -95,23 +100,48 @@ export function App({ settings, theme, initialPrompt, printMode, initialContext,
             ...prev,
             {
               type: "tool_use",
+              toolId: event.id,
               toolName: event.name,
               toolInput: event.input,
             },
           ]);
           break;
-        case "tool_result":
+        case "tool_output":
+          // Accumulate output for this tool in ref
+          logger.debug("app", "Tool output received", {
+            id: event.id,
+            outputLen: event.output.length,
+            stream: event.stream
+          });
+          if (!toolOutputsRef.current[event.id]) {
+            toolOutputsRef.current[event.id] = [];
+          }
+          toolOutputsRef.current[event.id].push({ output: event.output, stream: event.stream });
+          break;
+        case "tool_result": {
+          // Get accumulated outputs for this tool
+          const outputs = toolOutputsRef.current[event.id] || [];
+          logger.debug("app", "Tool result received", {
+            id: event.id,
+            name: event.name,
+            resultLen: event.result.length,
+            outputChunks: outputs.length,
+          });
           setMessages((prev) => [
             ...prev,
             {
               type: "tool_result",
+              toolId: event.id,
               toolName: event.name,
               result: event.result,
               isError: event.isError,
               metadata: event.metadata,
-            },
+              // Include outputs directly in the message
+              toolOutputs: outputs.length > 0 ? [...outputs] : undefined,
+            } as MessageDisplay,
           ]);
           break;
+        }
         case "user_question":
           setPendingQuestion(event as UserQuestionEvent);
           break;
@@ -329,12 +359,25 @@ export function App({ settings, theme, initialPrompt, printMode, initialContext,
         {/* Show streaming text */}
         {currentText && <Text>{currentText}</Text>}
 
-        {/* Show completed messages */}
-        {messages
-          .filter((m) => m.type === "assistant")
-          .map((m, i) => (
-            <Text key={i}>{m.content}</Text>
-          ))}
+        {/* Show tool outputs and results */}
+        {messages.map((m, i) => {
+          if (m.type === "assistant") {
+            return <Text key={i}>{m.content}</Text>;
+          }
+          if (m.type === "tool_result" && m.toolOutputs && m.toolOutputs.length > 0) {
+            const combined = m.toolOutputs.map(o => o.output).join("");
+            const lines = combined.trimEnd().split("\n").slice(-10);
+            return (
+              <Box key={i} flexDirection="column">
+                <Text color="gray">{`[${m.toolName}]`}</Text>
+                {lines.map((line, j) => (
+                  <Text key={j} color="gray">{line}</Text>
+                ))}
+              </Box>
+            );
+          }
+          return null;
+        })}
 
         {/* Show errors */}
         {errorEvent && errorEvent.type === "error" && (
@@ -386,17 +429,27 @@ export function App({ settings, theme, initialPrompt, printMode, initialContext,
                 input={msg.toolInput!}
               />
             );
-          case "tool_result":
+          case "tool_result": {
             return (
-              <ToolResult
-                key={i}
-                theme={theme}
-                name={msg.toolName!}
-                result={msg.result!}
-                isError={msg.isError!}
-                metadata={msg.metadata}
-              />
+              <React.Fragment key={i}>
+                {msg.toolOutputs && msg.toolOutputs.length > 0 && (
+                  <ToolOutputAccumulator
+                    theme={theme}
+                    toolId={msg.toolId!}
+                    toolName={msg.toolName!}
+                    outputs={msg.toolOutputs}
+                  />
+                )}
+                <ToolResult
+                  theme={theme}
+                  name={msg.toolName!}
+                  result={msg.result!}
+                  isError={msg.isError!}
+                  metadata={msg.metadata}
+                />
+              </React.Fragment>
             );
+          }
           default:
             return null;
         }

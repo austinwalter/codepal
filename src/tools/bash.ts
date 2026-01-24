@@ -2,7 +2,7 @@
  * Bash tool - executes shell commands.
  */
 
-import { Tool, type ToolResult, type JSONSchema } from "./base.ts";
+import { Tool, type ToolResult, type JSONSchema, type ToolExecuteOptions } from "./base.ts";
 import { spawn } from "node:child_process";
 import { logger } from "../utils/logger.ts";
 
@@ -39,9 +39,10 @@ export class BashTool extends Tool {
     this.defaultTimeoutMs = options.timeoutMs ?? 120000;
   }
 
-  async execute(input: Record<string, unknown>): Promise<ToolResult> {
+  async execute(input: Record<string, unknown>, options?: ToolExecuteOptions): Promise<ToolResult> {
     const command = input.command as string;
     const requestedTimeout = input.timeout as number | undefined;
+    const onOutput = options?.onOutput;
 
     // Calculate timeout
     const maxTimeout = 600000; // 10 minutes
@@ -64,6 +65,20 @@ export class BashTool extends Tool {
           cwd: process.cwd(),
           // Use 'ignore' for stdin to prevent conflicts with Ink's stdin management
           stdio: ["ignore", "pipe", "pipe"],
+          // Prevent child processes from trying to use the terminal
+          env: {
+            ...process.env,
+            // Disable interactive features
+            CI: "true",
+            TERM: "dumb",
+            NO_COLOR: "1",
+            FORCE_COLOR: "0",
+            // Prevent npm/npx from using spinners
+            npm_config_progress: "false",
+            npm_config_spin: "false",
+          },
+          // Detach from controlling terminal
+          detached: false,
         });
 
         log.debug("Process spawned", { pid: proc.pid });
@@ -99,11 +114,19 @@ export class BashTool extends Tool {
         }, timeoutMs);
 
         proc.stdout?.on("data", (data) => {
-          stdout += data.toString();
+          const chunk = data.toString();
+          stdout += chunk;
+          if (onOutput) {
+            onOutput(chunk, "stdout");
+          }
         });
 
         proc.stderr?.on("data", (data) => {
-          stderr += data.toString();
+          const chunk = data.toString();
+          stderr += chunk;
+          if (onOutput) {
+            onOutput(chunk, "stderr");
+          }
         });
 
         proc.on("close", (exitCode) => {

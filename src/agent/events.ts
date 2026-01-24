@@ -47,6 +47,14 @@ export interface ToolResultEvent {
   metadata?: Record<string, unknown>;
 }
 
+export interface ToolOutputEvent {
+  type: "tool_output";
+  id: string;
+  name: string;
+  output: string;
+  stream: "stdout" | "stderr";
+}
+
 export interface UsageEvent {
   type: "usage";
   inputTokens: number;
@@ -110,6 +118,7 @@ export type AgentEvent =
   | TextEvent
   | ToolUseEvent
   | ToolResultEvent
+  | ToolOutputEvent
   | UsageEvent
   | SummarizingEvent
   | SummarizedEvent

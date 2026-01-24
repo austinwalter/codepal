@@ -220,10 +220,16 @@ export class AgentLoop {
           const startTime = performance.now();
           log.debug(`Tool: ${toolUse.name}`, { input: toolUse.input });
 
+          // Collect output chunks during execution
+          const outputChunks: Array<{ output: string; stream: "stdout" | "stderr" }> = [];
+          const onOutput = (output: string, stream: "stdout" | "stderr") => {
+            outputChunks.push({ output, stream });
+          };
+
           let result = await this.tools.execute(
             toolUse.name,
             toolUse.input,
-            this.settings.dryRun
+            { dryRun: this.settings.dryRun, executeOptions: { onOutput } }
           );
 
           const duration = performance.now() - startTime;
@@ -265,6 +271,17 @@ export class AgentLoop {
                 isError: true,
               };
             }
+          }
+
+          // Emit collected tool output events
+          for (const chunk of outputChunks) {
+            yield {
+              type: "tool_output",
+              id: toolUse.id,
+              name: toolUse.name,
+              output: chunk.output,
+              stream: chunk.stream,
+            };
           }
 
           // For events, stringify non-string content for display
