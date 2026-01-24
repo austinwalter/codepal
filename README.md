@@ -1,6 +1,15 @@
 # Codepal
 
-A CLI-based AI coding agent. Implements a ReAct (Reasoning + Acting) loop that can read, write, edit files, search codebases, and execute shell commands.
+An exploration of AI agent system design and architecture, built from scratch in TypeScript. This project serves as a hands-on study of how modern coding assistants work under the hood—from agentic loops and tool orchestration to streaming interfaces and context management.
+
+**Tech Stack:** TypeScript, Bun, React (Ink), Anthropic Claude API
+
+**Areas Explored:**
+- **Agentic Architecture** — ReAct (Reasoning + Acting) loop with multi-turn conversation, automatic summarization, and token management
+- **Tool Orchestration** — Extensible registry pattern for file operations, code search, and sandboxed shell execution
+- **Terminal UI** — Real-time streaming interface using React/Ink with concurrent state management
+- **Context Management** — Session persistence, context windowing, and conversation export
+- **Observability** — Debug logging infrastructure with UI panel, log levels, and performance timing
 
 ## Features
 
@@ -63,7 +72,8 @@ bun run src/index.tsx "explain this codebase"
 | `--allowed-tools` | Tools to allow (comma/space-separated) |
 | `--disallowed-tools` | Tools to deny (comma/space-separated) |
 | `--max-turns` | Maximum agent turns |
-| `-d, --debug` | Enable debug mode |
+| `-d, --debug` | Enable debug logging to stderr |
+| `--log-file` | Write debug logs to ~/.codepal/debug.log |
 | `--verbose` | Verbose error output |
 | `-v, --version` | Show version |
 
@@ -85,6 +95,7 @@ Use these commands during an interactive session:
 | `/load <id>` | Load a saved session |
 | `/sessions` | List all saved sessions |
 | `/export [format]` | Export conversation (markdown, json) |
+| `/debug` | Toggle debug panel (requires --debug) |
 | `/reset` | Clear conversation history |
 | `exit` or `quit` | Exit the program |
 
@@ -112,6 +123,8 @@ Optional environment variables:
 | `CLAUDE_AGENT_SUMMARIZE_THRESHOLD` | `50000` | Token threshold for summarization |
 | `CLAUDE_AGENT_MAX_COST` | (none) | Max cost limit in USD |
 | `CLAUDE_AGENT_DRY_RUN` | `false` | Preview without executing |
+| `DEBUG` | (none) | Enable debug mode (`1`, `true`, or `codepal`) |
+| `CODEPAL_FILE_LOGGING` | (none) | Write logs to ~/.codepal/debug.log |
 
 ## Available Tools
 
@@ -123,6 +136,28 @@ Optional environment variables:
 | **Glob** | Find files by pattern |
 | **Grep** | Search contents with regex |
 | **Bash** | Execute shell commands |
+
+## Debug Mode
+
+Enable debug mode to troubleshoot issues or understand agent behavior:
+
+```bash
+# Enable debug logging to stderr
+bun run start --debug
+
+# Also write logs to file
+bun run start --debug --log-file
+
+# Or via environment variable
+DEBUG=1 bun run start
+```
+
+When debug mode is enabled:
+- Press `` ` `` (backtick) to toggle the debug panel
+- Use `/debug` command to toggle the panel
+- Filter logs by level: `d` (debug), `i` (info), `w` (warn), `e` (error)
+- Press `c` to clear the log buffer
+- Logs are written to stderr and optionally to `~/.codepal/debug.log`
 
 ## Development
 
